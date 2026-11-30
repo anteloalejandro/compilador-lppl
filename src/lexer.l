@@ -21,7 +21,7 @@ entero      {digito}+
 real        ({entero}(,|\.)|{entero}?(,|\.){entero})
 /* "... el símbolo cte, que representa una constante numérica entera sin signo..." */
 constante   ({entero}|{real})
-letra       [a-zA-Z-]
+letra       [a-zA-Z_]
 iden        [a-zA-Z]+({digito}|{letra})*
 
 /* NOTA: Las palabras clave DEBEN ir antes para hacer matching primero */

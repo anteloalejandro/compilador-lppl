@@ -62,13 +62,6 @@ Este comando mostrará los resultados del test y los guardará en el fichero `.t
 
 Los tests de los que se obtenga el resultado esperado, estarán marcados con un 🟩, y los que no con un 🟥.
 
-### Modificaciones en los tests
-
-Los tests `b00.c` y `b05.c` han tenido que ser modificados porque, aparentemente, no estaban bien definidos.
-
-- `b00.c` usaba `_` para los identificadores, cuando en nuestra definición usan `-`.
-- `b05.c` no separaba `y-x`, que según como está definido en nuestra gramática, corresponde con un identificador. Se ha sustituido por `y - x`, que sí se reconoce como una resta.
-
 ## Autores
 
 - Alejandro Amor Torres
