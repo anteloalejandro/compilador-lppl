@@ -2,14 +2,19 @@
   #include "header.h"
   #include "helpers.h"
   #include "libtds.h"
+  #include "libgci.h"
 
   int dvar_copy;
   int desp_param;
+
+  #define SIGINST (TIPO_ARG){.tipo = ARG_ETIQUETA, .nivel = niv, .val = si}
+  #define ARG_NULO_STRUCT (TIPO_ARG){.tipo = ARG_NULO, .nivel = niv, .val = si}
 %}
 
 %union {
   int cte;
   int tipo;
+  int dir;
   struct constante {
     int cte;
     int tipo;
@@ -66,6 +71,9 @@ programa:
         {
           niv = 0; // nivel global
           dvar = 0;
+          si = 0;
+          $<dir>$ = creaLans(si);
+          emite(GOTOS, ARG_NULO_STRUCT, ARG_NULO_STRUCT, SIGINST);
           cargaContexto(niv);
         }
         listDecla
@@ -75,7 +83,10 @@ programa:
             SIMB s = obtTdS("main");
             if (s.t == T_ERROR) {
               yyerror("NO HAY UNA FUNCIÓN `main`");
+            } else {
+              completaLans($<dir>1, SIGINST);
             }
+
           }
         ;
 

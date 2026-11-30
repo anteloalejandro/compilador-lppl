@@ -204,3 +204,17 @@ Así conseguimos que el siguiente ejemplo lance un sólo error, y no más de 4.
 ```c
 int a = (true * 2) + 2 - 4;
 ```
+
+## Parte 3
+
+**TIPO_ARG**
+
+`valor` todo lo que necesita uno (ej: todo lo que usa `TIPO_ARG`) es el `si`. Se incrementa solo al hacer `completaLans` y `emite`.
+
+**Valor semántico para los bloques de código**
+
+Podemos asignarle un valor semántico a los bloques de código entre `{ }`. Es necesario indicar su tipo (de entre los existentes en `%union`) mediante `<mi_tipo>`.
+
+```yacc
+regla: { $<mi_tipo>$ = 1; } otra_regla { $$ = $<mi_tipo>1; }
+```
