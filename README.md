@@ -218,3 +218,13 @@ Podemos asignarle un valor semántico a los bloques de código entre `{ }`. Es n
 ```yacc
 regla: { $<mi_tipo>$ = 1; } otra_regla { $$ = $<mi_tipo>1; }
 ```
+
+***Lans**
+
+A menudo necesitaremos etiquetas (direcciones a instrucciones) de las que no se disponen en el bloque de acciones semánticas actual.
+
+Para obtener esas etiquetas, usamos dos funciones: `creaLans` y `completaLans`, las dos disponibles en `libgci.h`:
+- `creaLans(int dir)`: Devuelve un puntero (de mentirijilla) a una etiqueta cuyo valor deberá ser rellenado en otro punto del código con `completaLans`. El parámetro será (por lo menos de momento) siempre la variable local `si`, que el código usará para saber a dónde tiene que volver para rellenar la etiqueta.
+- `completaLans(int x, TIPO_ARG arg)`: "Rellena" el puntero (de mentirijilla) `x` con el valor de `arg`. `arg` deberá tener `.tipo = ARG_ETIQUETA`, `.nivel = niv`. El `.valor` será generalmente `si`.
+
+*Tenemos una macro `ETIQUETA(e)` para crear TIPO_ARG que sean etiquetas con valor `e`.*

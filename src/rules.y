@@ -7,8 +7,10 @@
   int dvar_copy;
   int desp_param;
 
-  #define SIGINST (TIPO_ARG){.tipo = ARG_ETIQUETA, .nivel = niv, .val = si}
-  #define ARG_NULO_STRUCT (TIPO_ARG){.tipo = ARG_NULO, .nivel = niv, .val = si}
+  #define SIN_ARG (TIPO_ARG){.tipo = ARG_NULO, .nivel = niv, .val = 0}
+  #define ETIQUETA(e) (TIPO_ARG){.tipo = ARG_ETIQUETA, .nivel = niv, .val = (e)}
+  #define SIGINST ETIQUETA(si)
+  #define DESP    ETIQUETA(dvar)
 %}
 
 %union {
@@ -72,8 +74,11 @@ programa:
           niv = 0; // nivel global
           dvar = 0;
           si = 0;
+          // crea etiqueta por rellenar en este punto
+          // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
           $<dir>$ = creaLans(si);
-          emite(GOTOS, ARG_NULO_STRUCT, ARG_NULO_STRUCT, SIGINST);
+          // ¿aquí va SIGINST o ETIQUETA($<dir>$)?
+          emite(GOTOS, SIN_ARG, SIN_ARG, ETIQUETA($<dir>$));
           cargaContexto(niv);
         }
         listDecla
@@ -84,6 +89,9 @@ programa:
             if (s.t == T_ERROR) {
               yyerror("NO HAY UNA FUNCIÓN `main`");
             } else {
+              // rellena $<dir>1 con la instrucción siguiente a esta
+              // es decir, la dirección en la que empieza main.
+              // esto probablemente no es correcto, debería ejecutarse en declaFunc
               completaLans($<dir>1, SIGINST);
             }
 

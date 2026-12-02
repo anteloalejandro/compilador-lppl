@@ -43,6 +43,7 @@
 #define INCTOP       27
 #define DECTOP       28
 /*************************** Variables globales de uso en todo el compilador */
+// "siguiente posición libre"
 extern int si;                       /* Desplazamiento en el Segmento de Codigo     */
 
 /*****************************************************************************/
