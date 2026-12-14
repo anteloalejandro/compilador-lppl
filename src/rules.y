@@ -3,24 +3,34 @@
   #include "helpers.h"
   #include "libtds.h"
   #include "libgci.h"
+  #include "string.h"
 
   int dvar_copy;
   int desp_param;
 
-  #define SIN_ARG (TIPO_ARG){.tipo = ARG_NULO, .nivel = niv, .val = 0}
-  #define ETIQUETA(e) (TIPO_ARG){.tipo = ARG_ETIQUETA, .nivel = niv, .val = (e)}
+  #define SIN_ARG crArgNul()
+  #define ETIQUETA(e) crArgEtq(e)
   #define SIGINST ETIQUETA(si)
   #define DESP    ETIQUETA(dvar)
+
+  int dir_main;
 %}
 
 %union {
   int cte;
   int tipo;
   int dir;
+
   struct constante {
     int cte;
     int tipo;
   } constante;
+
+  struct var {
+    int desp;
+    int tipo;
+  } var;
+
   char *iden;
 }
 
@@ -76,26 +86,20 @@ programa:
           si = 0;
           // crea etiqueta por rellenar en este punto
           // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
-          $<dir>$ = creaLans(si);
-          // ¿aquí va SIGINST o ETIQUETA($<dir>$)?
-          emite(GOTOS, SIN_ARG, SIN_ARG, ETIQUETA($<dir>$));
+          dir_main = creaLans(si);
+          // ¿aquí va SIGINST o ETIQUETA(dir_main)?
+          emite(GOTOS, SIN_ARG, SIN_ARG, ETIQUETA(dir_main));
           cargaContexto(niv);
         }
         listDecla
         {
-            if (verTdS) mostrarTdS();
+          if (verTdS) mostrarTdS();
 
-            SIMB s = obtTdS("main");
-            if (s.t == T_ERROR) {
-              yyerror("NO HAY UNA FUNCIÓN `main`");
-            } else {
-              // rellena $<dir>1 con la instrucción siguiente a esta
-              // es decir, la dirección en la que empieza main.
-              // esto probablemente no es correcto, debería ejecutarse en declaFunc
-              completaLans($<dir>1, SIGINST);
-            }
-
+          SIMB s = obtTdS("main");
+          if (s.t == T_ERROR) {
+            yyerror("NO HAY UNA FUNCIÓN `main`");
           }
+        }
         ;
 
 listDecla: decla
@@ -182,35 +186,49 @@ paramForm: { $$ = insTdD(-1, T_VACIO); }
 
 bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
+        // TODO: Completa reserva de espacio para variables locales y temporales
+
+        // TODO: Guardar valor de retorno
+        // TODO: Libera segmento de variables locales y temporales
         $$ = $5;
       }
       ;
 
 declaFunc: tipoSimp IDEN_ 
-		 {
-	   		niv = 1; // nivel local de la función
-	   		dvar_copy = dvar;
-	   		dvar = 0;
-	   		desp_param = -(TALLA_SEGENLANCES + TALLA_TIPO_SIMPLE);
-	   		cargaContexto(niv);
-	 	 } 
-			PARA_ paramForm PARC_ 
-		 {
-		   	if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
-				yyerrorf("Identificador de función <%s> repetido", $2);
-			}
-		 }
-		 bloque 
-		 {
-		   INF inf = obtTdD(-1);
-		   if (inf.tipo != T_ERROR && $8 != T_ERROR && inf.tipo != $8) {
-		     yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
-		   }
-		   if (verTdS) mostrarTdS();
-		   descargaContexto(niv);
-		   niv = 0;
-		   dvar = dvar_copy;
-		 }
+		     {
+	       		niv = 1; // nivel local de la función
+	       		dvar_copy = dvar;
+	       		dvar = 0;
+	       		desp_param = -(TALLA_SEGENLANCES + TALLA_TIPO_SIMPLE);
+	       		cargaContexto(niv);
+	 	     } 
+		     PARA_ paramForm PARC_ 
+		     {
+		      if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
+		      	yyerrorf("Identificador de función <%s> repetido", $2);
+		      } else if (strcmp($2, "main") == 0) {
+		        // Completa dirección de main
+            completaLans(dir_main, SIGINST);
+		      }
+          // TODO: Cargar los enlaces de control
+
+          // TODO: Reserva de espacio para variables locales y temporales
+		     }
+		     bloque 
+		     {
+		       INF inf = obtTdD(-1);
+		       if (inf.tipo != T_ERROR && $8 != T_ERROR && inf.tipo != $8) {
+		         yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
+		       }
+
+           // TODO: Emitir FIN si es "main" y RETURN en caso contrario
+
+           // Mostrar información, descargar contexto y recuperar niv y dvar.
+		       if (verTdS) mostrarTdS();
+		       descargaContexto(niv);
+		       niv = 0;
+		       dvar = dvar_copy;
+		     }
          ;
 
 listInst:
@@ -422,6 +440,8 @@ expreSufi: const { $$ = $1.tipo; }
              yyerrorf("<%s> no ha sido declarado", $1);
            }
 
+           // TODO: Reservar espacio para el valor de retorno
+
            $$ = s.t;
          }
          | IDEN_ CORA_ expre CORC_
@@ -469,6 +489,12 @@ expreSufi: const { $$ = $1.tipo; }
                $$ = inf.tipo;
              }
            }
+
+           // TODO: Llamada a la función
+
+           // TODO: Desapilar el segmento de parámetros
+
+           // TODO: Desapilar y asignar el valor de retorno
          }
          ;
 
