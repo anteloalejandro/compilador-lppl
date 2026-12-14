@@ -3,7 +3,7 @@
   #include "helpers.h"
   #include "libtds.h"
   #include "libgci.h"
-  #include "string.h"
+  #include <string.h>
 
   int dvar_copy;
   int desp_param;
@@ -32,10 +32,10 @@
     int tipo;
   } var;
 
-  struct func {
-    int desp;
+  struct bloque {
+    int ret;
     int tipo;
-  } func;
+  } bloque;
 
   struct expre {
     int desp;
@@ -88,7 +88,8 @@
 %type <tipo> paramAct listParamAct
 
 
-%type <tipo> paramForm listParamForm bloque
+%type <tipo> paramForm listParamForm
+%type <bloque> bloque
 
 %%
 programa:
@@ -195,7 +196,13 @@ paramForm: { $$ = insTdD(-1, T_VACIO); }
          | listParamForm { $$ = $1; } 
          ;
 
-bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_ { $$ = $5; }
+bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
+      {
+        // TODO: No se, igual faltan cosas.
+        // También hace falta acabar declaVarLocal, ya que bloque depende de él.
+        $$.ret = creaVarTemp(); // desplazamiento de la variable de retorno
+        $$.tipo = $5;
+      }
       ;
 
 declaFunc: tipoSimp IDEN_ 
@@ -203,7 +210,7 @@ declaFunc: tipoSimp IDEN_
 	       		niv = 1; // nivel local de la función
 	       		dvar_copy = dvar;
 	       		dvar = 0;
-	       		desp_param = -(TALLA_SEGENLANCES + TALLA_TIPO_SIMPLE);
+	       		desp_param = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
 	       		cargaContexto(niv);
 
             emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
@@ -233,8 +240,8 @@ declaFunc: tipoSimp IDEN_
 		     }
 		     bloque 
 		     {
-		       INF inf = obtTdD(-1);
-		       if (inf.tipo != T_ERROR && $8 != T_ERROR && inf.tipo != $8) {
+		       INF inf = obtTdD(-1); // información de la función actual
+		       if (inf.tipo != T_ERROR && $8.tipo != T_ERROR && inf.tipo != $8.tipo) {
 		         yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
 		       }
 
@@ -244,6 +251,19 @@ declaFunc: tipoSimp IDEN_
            // DESP viene de dvar, que se ha ido actualizando en bloque.
            // Esto hay que hacerlo antes de recuperar dvar, lógicamente.
            completaLans($<dir>7, DESP);
+
+           // Guardar valor de retorno.
+           // Hay que prestar atención a la arquitectura de la máquina virtual mvm:
+           // - El FP apunta al *final* de los enlaces de control
+           // - Justo debajo de los enlaces de control, está el segmento de parámetros
+           // - Debajo del segmento de parámetros, está la dirección de retorno
+           int desp_retorno = -(
+             TALLA_SEGENLACES + // segmento de enlaces de control
+             inf.tsp +          // *talla* del segmento de parámetros
+             TALLA_TIPO_SIMPLE  // talla del valor de retorno
+           );
+           // asigna el valor de la última variable temporal creada en bloque
+           emite(EASIG, crArgPos(niv, $8.ret), SIN_ARG, crArgPos(niv, desp_retorno));
 
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
            // Recupera el FP anterior (liberar pila)
@@ -261,8 +281,6 @@ declaFunc: tipoSimp IDEN_
 		       descargaContexto(niv);
 		       niv = 0;
 		       dvar = dvar_copy;
-
-           $$ = $<desp>3;
 		     }
          ;
 

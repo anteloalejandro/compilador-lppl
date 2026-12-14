@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #define TALLA_TIPO_SIMPLE 1
-#define TALLA_SEGENLANCES 2
+#define TALLA_SEGENLACES 2 // talla del segmento de enlaces de control
 
 // Referencia para tipos de datos simples
 #define REF_SIMPLE    -1

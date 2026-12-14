@@ -217,6 +217,8 @@ Se pueden crear valores `TIPO_ARG` usando las funciones de ayuda:
 - `crArgPos(nivel, valor)`: Crea `TIPO_ARG` de tipo `ARG_POSICION` (`P`) con `.valor = valor`. Recibe un parámetro `nivel` que a qué es relativa la posición: `0` (global) o `1` (local).
 - `crArgNul()`: Crea `TIPO_ARG` de tipo `ARG_NULO`, sin `.valor`. También se puede usar las macro `SIN_ARG` y `RELLENO`.
 
+*Las `ARG_POSICION` son relativas al FP si son locales, y relativas al origen de la pila (es decir, absolutas) si son globales.*
+
 **Valor semántico para los bloques de código**
 
 Podemos asignarle un valor semántico a los bloques de código entre `{ }`. Es necesario indicar su tipo (de entre los existentes en `%union`) mediante `<mi_tipo>`.
