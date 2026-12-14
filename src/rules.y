@@ -195,16 +195,7 @@ paramForm: { $$ = insTdD(-1, T_VACIO); }
          | listParamForm { $$ = $1; } 
          ;
 
-bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
-      {
-        // TODO: Completa reserva de espacio para variables locales y temporales
-        // Depende de que declaVarLocal reserve espacio correctamente con declaVar.
-
-        // TODO: Guardar valor de retorno
-
-        // TODO: Libera segmento de variables locales y temporales
-        $$ = $5;
-      }
+bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_ { $$ = $5; }
       ;
 
 declaFunc: tipoSimp IDEN_ 
@@ -226,14 +217,14 @@ declaFunc: tipoSimp IDEN_
              completaLans(dir_main, SIGINST);
 		       }
 
-           // INFO: Cargar los enlaces de control
+           // Cargar los enlaces de control
 
            // guarda en la pila el FP del llamador (función)
            emite(PUSHFP, SIN_ARG, SIN_ARG, SIN_ARG);
            // actualiza el FP
            emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); // FP = TOP
 
-           // INFO: Reserva de espacio para variables locales y temporales
+           // Reserva de espacio para variables locales y temporales
 
            // reserva espacio para el área de datos. se rellena con `dvar`, no con `si`
            $<dir>$ = creaLans(si); // area_datos = creaLans
@@ -255,7 +246,8 @@ declaFunc: tipoSimp IDEN_
            completaLans($<dir>7, DESP);
 
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
-           emite(FPPOP, SIN_ARG, SIN_ARG, SIN_ARG); // Recupera el FP anterior
+           // Recupera el FP anterior (liberar pila)
+           emite(FPPOP, SIN_ARG, SIN_ARG, SIN_ARG); 
 
            // Emitir FIN si es "main" y RETURN en caso contrario
            if (strcmp($2, "main") == 0) {

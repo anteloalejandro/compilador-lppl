@@ -8,13 +8,14 @@
 #define _LIBGCI_H
 
 /********* Constantes para el tipo de los argumentos de las instrucciones 3D */
-#define ARG_ENTERO    0    /* (i) Argumento de tipo entero (valor entero)     */
-#define ARG_POSICION  1    /* (p) Argumento de tipo posicion (nivel y desp.)  */
-#define ARG_ETIQUETA  2    /* (e) Argumento de tipo etiqueta (direccion)      */
+#define ARG_ENTERO    0    /* (I) Argumento de tipo entero (valor entero)     */
+#define ARG_POSICION  1    /* (P) Argumento de tipo posición (nivel y desp.)  */
+#define ARG_ETIQUETA  2    /* (E) Argumento de tipo etiqueta (dirección)      */
 #define ARG_NULO      3    /* Argumento vacio / nulo                          */
 
 /********************************* Instrucciones del Codigo Tres Direcciones */
-/* Operaciones aritmeticas */
+/* Operaciones aritmeticas
+ * res -> I, arg1/arg2 -> I/P */
 #define ESUM          0    /* Suma: res = arg1 + arg2                         */
 #define EDIF          1    /* Resta: res = arg1 - arg2                        */
 #define EMULT         2    /* Multiplicacion: res = arg1 * arg2               */
@@ -23,7 +24,8 @@
 #define ESIG          5    /* Cambio de signo: res = -arg1                    */
 #define EASIG         6    /* Asignacion: res = arg1                          */
 
-/* Operaciones de salto */
+/* Operaciones de salto
+ * res -> E, arg1/arg2 -> I/P */
 #define GOTOS         7    /* Salto incondicional a la etiqueta res           */
 #define EIGUAL        8    /* Si arg1 == arg2, salto a res                    */
 #define EDIST         9    /* Si arg1 != arg2, salto a res                    */
@@ -32,7 +34,8 @@
 #define EMAYEQ       12    /* Si arg1 >= arg2, salto a res                    */
 #define EMENEQ       13    /* Si arg1 <= arg2, salto a res                    */
 
-/* Operaciones con direccionamiento relativo (vectores) */
+/* Operaciones con direccionamiento relativo (vectores)
+ * res -> P, arg1 -> P, arg2 -> I/P */
 #define EAV          14    /* Asigna elem. de vector a var.: res = arg1[arg2] */
 #define EVA          15    /* Asigna var. a elem. de vector: arg1[arg2] = res */
 
@@ -52,8 +55,8 @@
 #define FPPOP        24    /* Desapila la cima y la deposita en el fp         */
 #define FPTOP        25    /* El fp apunta a la misma posicion que la cima    */
 #define TOPFP        26    /* La cima de la pila apunta a la misma pos. que fp*/
-#define INCTOP       27    /* Incrementa la cima de la pila en res posiciones (I) */
-#define DECTOP       28    /* Decrementa la cima de la pila en res posiciones (I) */
+#define INCTOP       27    /* Inc. la cima de la pila en res posiciones (I)   */
+#define DECTOP       28    /* Dec. la cima de la pila en res posiciones (I)   */
 
 /*************************** Variables globales de uso en todo el compilador */
 extern int si;             /* Siguiente posicion libre: desplazamiento en el  */

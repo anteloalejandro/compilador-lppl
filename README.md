@@ -214,7 +214,7 @@ int a = (true * 2) + 2 - 4;
 Se pueden crear valores `TIPO_ARG` usando las funciones de ayuda:
 - `crArgEtq(valor)`: Crea `TIPO_ARG` de tipo `ARG_ETIQUETA` (`E`) con `.valor = valor`. La macro `SIGINST` crea una etiqueta con el valor de `si`.
 - `crArgEnt(valor)`: Crea `TIPO_ARG` de tipo `ARG_ENTERO` (`I`) con `.valor = valor`. La macro `DESP` crea un entero con el valor de `dvar`.
-- `crArgPos(valor)`: Crea `TIPO_ARG` de tipo `ARG_POSICION` (`P`) con `.valor = valor`.
+- `crArgPos(nivel, valor)`: Crea `TIPO_ARG` de tipo `ARG_POSICION` (`P`) con `.valor = valor`. Recibe un parámetro `nivel` que a qué es relativa la posición: `0` (global) o `1` (local).
 - `crArgNul()`: Crea `TIPO_ARG` de tipo `ARG_NULO`, sin `.valor`. También se puede usar las macro `SIN_ARG` y `RELLENO`.
 
 **Valor semántico para los bloques de código**
