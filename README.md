@@ -211,6 +211,12 @@ int a = (true * 2) + 2 - 4;
 
 `valor` todo lo que necesita uno (ej: todo lo que usa `TIPO_ARG`) es el `si`. Se incrementa solo al hacer `completaLans` y `emite`.
 
+Se pueden crear valores `TIPO_ARG` usando las funciones de ayuda:
+- `crArgEtq(valor)`: Crea `TIPO_ARG` de tipo `ARG_ETIQUETA` (`E`) con `.valor = valor`. La macro `SIGINST` crea una etiqueta con el valor de `si`.
+- `crArgEnt(valor)`: Crea `TIPO_ARG` de tipo `ARG_ENTERO` (`I`) con `.valor = valor`. La macro `DESP` crea un entero con el valor de `dvar`.
+- `crArgPos(valor)`: Crea `TIPO_ARG` de tipo `ARG_POSICION` (`P`) con `.valor = valor`.
+- `crArgNul()`: Crea `TIPO_ARG` de tipo `ARG_NULO`, sin `.valor`. También se puede usar las macro `SIN_ARG` y `RELLENO`.
+
 **Valor semántico para los bloques de código**
 
 Podemos asignarle un valor semántico a los bloques de código entre `{ }`. Es necesario indicar su tipo (de entre los existentes en `%union`) mediante `<mi_tipo>`.
@@ -219,12 +225,19 @@ Podemos asignarle un valor semántico a los bloques de código entre `{ }`. Es n
 regla: { $<mi_tipo>$ = 1; } otra_regla { $$ = $<mi_tipo>1; }
 ```
 
-***Lans**
+**Lans**
 
 A menudo necesitaremos etiquetas (direcciones a instrucciones) de las que no se disponen en el bloque de acciones semánticas actual.
 
 Para obtener esas etiquetas, usamos dos funciones: `creaLans` y `completaLans`, las dos disponibles en `libgci.h`:
-- `creaLans(int dir)`: Devuelve un puntero (de mentirijilla) a una etiqueta cuyo valor deberá ser rellenado en otro punto del código con `completaLans`. El parámetro será (por lo menos de momento) siempre la variable local `si`, que el código usará para saber a dónde tiene que volver para rellenar la etiqueta.
-- `completaLans(int x, TIPO_ARG arg)`: "Rellena" el puntero (de mentirijilla) `x` con el valor de `arg`. `arg` deberá tener `.tipo = ARG_ETIQUETA`, `.nivel = niv`. El `.valor` será generalmente `si`.
+- `creaLans(int dir)`: Devuelve un puntero (de mentirijilla) a una etiqueta cuyo valor deberá ser rellenado en otro punto del código con `completaLans`. **El parámetro** debe ser la dirección en la que se hará el relleno, que normalmente será la instrucción siguiente a este `creaLans`, que se obtiene con **la variable global `si`**.
+- `completaLans(int x, TIPO_ARG arg)`: "Rellena" el puntero (de mentirijilla) `x` con el valor de `arg`.
 
-*Tenemos una macro `ETIQUETA(e)` para crear TIPO_ARG que sean etiquetas con valor `e`.*
+Después de un `creaLans`, emitiremos una instrucción. Esa instrucción tiene que tener vacío el argumento que rellenaría `completaLans`. Para diferenciar este caso de un argumento vacío normal, propongo usar la *macro `SIN_ARG` para los argumentos vacíos y `RELLENO` para el argumento a rellenar*.
+
+```c
+dir_main = creaLans(si);
+emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+...
+completaLans(dir_main, SIGINST);
+```

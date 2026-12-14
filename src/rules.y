@@ -9,9 +9,9 @@
   int desp_param;
 
   #define SIN_ARG crArgNul()
-  #define ETIQUETA(e) crArgEtq(e)
-  #define SIGINST ETIQUETA(si)
-  #define DESP    ETIQUETA(dvar)
+  #define RELLENO SIN_ARG
+  #define SIGINST crArgEtq(si)
+  #define DESP    crArgEnt(dvar)
 
   int dir_main;
 %}
@@ -20,6 +20,7 @@
   int cte;
   int tipo;
   int dir;
+  int desp;
 
   struct constante {
     int cte;
@@ -30,6 +31,16 @@
     int desp;
     int tipo;
   } var;
+
+  struct func {
+    int desp;
+    int tipo;
+  } func;
+
+  struct expre {
+    int desp;
+    int tipo;
+  } expre;
 
   char *iden;
 }
@@ -74,7 +85,8 @@
 %type <tipo> tipoSimp expre expreOP 
 %type <tipo> expreLogic expreIgual expreRel expreAd expreMul expreUna expreSufi
 %type <tipo> opUna // para diferenciar entre +/- y !.
-%type <tipo> listParamAct paramAct // la coma también es un operador
+%type <tipo> paramAct listParamAct
+
 
 %type <tipo> paramForm listParamForm bloque
 
@@ -87,8 +99,7 @@ programa:
           // crea etiqueta por rellenar en este punto
           // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
           dir_main = creaLans(si);
-          // ¿aquí va SIGINST o ETIQUETA(dir_main)?
-          emite(GOTOS, SIN_ARG, SIN_ARG, ETIQUETA(dir_main));
+          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
           cargaContexto(niv);
         }
         listDecla
@@ -187,8 +198,10 @@ paramForm: { $$ = insTdD(-1, T_VACIO); }
 bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
         // TODO: Completa reserva de espacio para variables locales y temporales
+        // Depende de que declaVarLocal reserve espacio correctamente con declaVar.
 
         // TODO: Guardar valor de retorno
+
         // TODO: Libera segmento de variables locales y temporales
         $$ = $5;
       }
@@ -201,18 +214,31 @@ declaFunc: tipoSimp IDEN_
 	       		dvar = 0;
 	       		desp_param = -(TALLA_SEGENLANCES + TALLA_TIPO_SIMPLE);
 	       		cargaContexto(niv);
+
+            emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
 	 	     } 
 		     PARA_ paramForm PARC_ 
 		     {
-		      if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
-		      	yyerrorf("Identificador de función <%s> repetido", $2);
-		      } else if (strcmp($2, "main") == 0) {
-		        // Completa dirección de main
-            completaLans(dir_main, SIGINST);
-		      }
-          // TODO: Cargar los enlaces de control
+		       if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
+		       	 yyerrorf("Identificador de función <%s> repetido", $2);
+		       } else if (strcmp($2, "main") == 0) {
+		         // Completa dirección de main
+             completaLans(dir_main, SIGINST);
+		       }
 
-          // TODO: Reserva de espacio para variables locales y temporales
+           // INFO: Cargar los enlaces de control
+
+           // guarda en la pila el FP del llamador (función)
+           emite(PUSHFP, SIN_ARG, SIN_ARG, SIN_ARG);
+           // actualiza el FP
+           emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); // FP = TOP
+
+           // INFO: Reserva de espacio para variables locales y temporales
+
+           // reserva espacio para el área de datos. se rellena con `dvar`, no con `si`
+           $<dir>$ = creaLans(si); // area_datos = creaLans
+           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
+
 		     }
 		     bloque 
 		     {
@@ -221,13 +247,30 @@ declaFunc: tipoSimp IDEN_
 		         yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
 		       }
 
-           // TODO: Emitir FIN si es "main" y RETURN en caso contrario
+           // CLEANUP AL ACABAR LA FUNCIÓN
+
+           // Indica cuanto espacio debemos reservar para los datos.
+           // DESP viene de dvar, que se ha ido actualizando en bloque.
+           // Esto hay que hacerlo antes de recuperar dvar, lógicamente.
+           completaLans($<dir>7, DESP);
+
+           emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
+           emite(FPPOP, SIN_ARG, SIN_ARG, SIN_ARG); // Recupera el FP anterior
+
+           // Emitir FIN si es "main" y RETURN en caso contrario
+           if (strcmp($2, "main") == 0) {
+             emite(FIN, SIN_ARG, SIN_ARG, SIN_ARG);
+           } else {
+             emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
+           }
 
            // Mostrar información, descargar contexto y recuperar niv y dvar.
 		       if (verTdS) mostrarTdS();
 		       descargaContexto(niv);
 		       niv = 0;
 		       dvar = dvar_copy;
+
+           $$ = $<desp>3;
 		     }
          ;
 
