@@ -151,6 +151,8 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
           }
+
+          $$ = creaVarTemp();
         }
         | tipoSimp IDEN_ ASIG_ const PUNTCOMA_
         {
@@ -183,7 +185,7 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
             yyerrorf("Identificador <%s> repetido", $2);
           }
 
-          $$ = creaVarTemp();
+          $$ = dvar // dvar es, en este punto, la dirección base del array.
         }
         ;
 
