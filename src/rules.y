@@ -497,8 +497,17 @@ expreRel: expreAd { $$ = $1; }
             case MENORIGUAL_: op = EMENEQ; break;
           }
 
-          // TODO: emitir operación.
-          // Tendremos que hacerlo usando saltos
+          // Asigna 1, inicialmente, a la variable temporal
+          emite(EASIG, crArgEnt(1), SIN_ARG, crArgPos(niv, $$.desp));
+          // Rellenaremos a futuro la etiqueta que se salta la asignación a 0
+          int eti_fin = creaLans(si);
+          // Si la operación de relación tiene éxito, nos saltamos la asignación a 0
+          emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), RELLENO);
+          // Si la operación no tiene éxito, el salto no se efectúa, y se
+          // ejecuta esta instrucción en código intermedio, que asigna 0.
+          emite(EASIG, crArgEnt(0), SIN_ARG, crArgPos(niv, $$.desp));
+          // Rellenamos la etiqueta de salto.
+          completaLans(eti_fin, SIGINST);
         }
         ;
 
