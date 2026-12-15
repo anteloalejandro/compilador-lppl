@@ -463,6 +463,21 @@ expreLogic: expreIgual { $$ = $1; }
 
             // TODO: emitir operación.
             // hará falta saber concretamente que operación tenemos
+            if ($1.tipo != T_ERROR && $3.tipo != T_ERROR){
+              int tmp;
+              switch ($2) {
+                case AND_:
+                emite(EMULT, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                break;
+                
+                case OR_:
+                tmp = creaVarTemp();
+                emite(EMULT, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, tmp));
+                emite(ESUM, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                emite(EDIF, crArgPos(niv, $$.desp), crArgPos(niv, tmp), crArgPos(niv, $$.desp));
+                break;
+              }
+            }
           }
           ;
 
