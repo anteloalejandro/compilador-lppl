@@ -83,7 +83,9 @@
 
 %type <constante> const
 
-%type <tipo> tipoSimp expre expreOP 
+%type <tipo> tipoSimp
+%type <expre> expre
+%type <tipo> expreOP 
 %type <tipo> expreLogic expreIgual expreRel expreAd expreMul expreUna expreSufi
 %type <tipo> opUna // para diferenciar entre +/- y !.
 %type <tipo> paramAct listParamAct
@@ -211,7 +213,7 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
         // TODO: No se, igual faltan cosas.
         // También hace falta acabar declaVarLocal, ya que bloque depende de él.
         $$.ret = creaVarTemp(); // desplazamiento de la variable de retorno
-        $$.tipo = $5;
+        $$.tipo = $5.tipo;
       }
       ;
 
@@ -342,7 +344,7 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
           }
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
-            if ($3 != T_ENTERO) {
+            if ($3.tipo != T_ENTERO) {
               yyerror("La expresión del print debe ser de tipo entero");
             }
           }
@@ -350,7 +352,7 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
 
 instSelec: IF_ PARA_ expre PARC_ inst ELSE_ inst
         {
-          if ($3 != T_ERROR && $3 != T_LOGICO){
+          if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
             yyerror("La expresión del 'if' debe ser lógica");
           }
         }
@@ -358,34 +360,34 @@ instSelec: IF_ PARA_ expre PARC_ inst ELSE_ inst
 
 instIter: FOR_ PARA_ expreOP PUNTCOMA_ expre PUNTCOMA_ expreOP PARC_ inst
         {
-          if ($5 != T_ERROR && $5 != T_LOGICO){
-            yyerrorf("La expresión del 'for' debe ser lógica, pero es %s", string_tipo[$5]);
+          if ($5.tipo != T_ERROR && $5.tipo != T_LOGICO){
+            yyerrorf("La expresión del 'for' debe ser lógica, pero es %s", string_tipo[$5.tipo]);
           }
         }
         ;
 
 expreOP:  {$$ = T_VACIO;}
        | expre {
-          if ($1 != T_ERROR && $1 != T_ENTERO && $1 != T_LOGICO){
-            yyerrorf("La 'expreOP' del for debe ser de tipo simple, pero es %s", string_tipo[$1]);
+          if ($1.tipo != T_ERROR && $1.tipo != T_ENTERO && $1.tipo != T_LOGICO){
+            yyerrorf("La 'expreOP' del for debe ser de tipo simple, pero es %s", string_tipo[$1.tipo]);
             $$ = T_ERROR;
           } else {
-            $$ = $1;
+            $$ = $1.tipo;
           }
        }
        ;
 
-expre: expreLogic { $$ = $1; }
+expre: expreLogic { $$.tipo = $1; }
      | IDEN_ ASIG_ expre
      {
        SIMB s = obtTdS($1);
        if (s.t == T_ERROR) {
          yyerrorf("Identificador <%s> no declarado", $1);
        } else {
-         comprueba_tipo("expre", s.t, $3);
+         comprueba_tipo("expre", s.t, $3.tipo);
        }
 
-      $$ = s.t;
+      $$.tipo = s.t;
      }
      | IDEN_ CORA_ expre CORC_ ASIG_ expre
       {
@@ -395,16 +397,16 @@ expre: expreLogic { $$ = $1; }
         } else if (s.t != T_ARRAY) {
           yyerrorf("<%s> no es de tipo T_ARRAY", $1);
         } else {
-          if ($3 != T_ENTERO) {
+          if ($3.tipo != T_ENTERO) {
             yyerrorf("El subíndice de <%s> debe ser un entero", $1);
           }
 
           DIM d = obtTdA(s.ref);
-          if ($6 != d.telem) {
+          if ($6.tipo != d.telem) {
             yyerrorf("<%s> es un %s[], se ha intentado asignar un %s",
               $1,
               string_tipo[d.telem],
-              string_tipo[$6]
+              string_tipo[$6.tipo]
             );
           }
         }
@@ -495,7 +497,7 @@ expreUna: expreSufi { $$ = $1; }
         ;
 
 expreSufi: const { $$ = $1.tipo; }
-         | PARA_ expre PARC_ { $$ = $2; }
+         | PARA_ expre PARC_ { $$ = $2.tipo; }
          | IDEN_
          {
            SIMB s = obtTdS($1);
@@ -519,7 +521,7 @@ expreSufi: const { $$ = $1.tipo; }
              $$ = T_ERROR;
            } else {
             DIM d = obtTdA(s.ref);
-            if ($3 != T_ENTERO) {
+            if ($3.tipo != T_ENTERO) {
               yyerror("El subíndice debe ser T_ENTERO");
             }
 
@@ -563,11 +565,11 @@ expreSufi: const { $$ = $1.tipo; }
 
 listParamAct: expre
             {
-              $$ = insTdD(-1, $1);
+              $$ = insTdD(-1, $1.tipo);
             }
             | expre COMA_ listParamAct
             {
-              $$ = insTdD($3, $1);
+              $$ = insTdD($3, $1.tipo);
             }
             ;
 
