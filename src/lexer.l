@@ -41,10 +41,10 @@ iden        [a-zA-Z]+({digito}|{letra})*
 "less"          { yield  (LESS_);    }
 "switch"        { yield  (SWITCH_);  }
 
-"+"             { yield (MAS_);      }
-"-"             { yield (MENOS_);    }
-"*"             { yield (POR_);      }
-"/"             { yield (DIV_);      }
+"+"             { yield (MAS_, yylval.token = MAS_); }
+"-"             { yield (MENOS_, yylval.token = MENOS_); }
+"*"             { yield (POR_, yylval.token = POR_); }
+"/"             { yield (DIV_, yylval.token = DIV_); }
 "("             { yield (PARA_);     }
 ")"             { yield (PARC_);     }
 "["             { yield (CORA_);     }
@@ -52,15 +52,15 @@ iden        [a-zA-Z]+({digito}|{letra})*
 "{"             { yield (LLAVA_);    }
 "}"             { yield (LLAVC_);    }
 "="             { yield (ASIG_);     }
-"!"             { yield (NOT_);      }
-"&&"            { yield (AND_);      }
-"||"            { yield (OR_);       }
-">"             { yield (MAYOR_);    }
-"<"             { yield (MENOR_);    }
-"=="            { yield (IGUAL_);    }
-"!="            { yield (DESIGUAL_); }
-">="            { yield (MAYORIGUAL_);}
-"<="            { yield (MENORIGUAL_);}
+"!"             { yield (NOT_, yylval.token = NOT_);      }
+"&&"            { yield (AND_, yylval.token = AND_);      }
+"||"            { yield (OR_, yylval.token = OR_);       }
+">"             { yield (MAYOR_, yylval.token = MAYOR_);    }
+"<"             { yield (MENOR_, yylval.token = MENOR_);    }
+"=="            { yield (IGUAL_, yylval.token = IGUAL_);    }
+"!="            { yield (DESIGUAL_, yylval.token = DESIGUAL_); }
+">="            { yield (MAYORIGUAL_, yylval.token = MAYORIGUAL_);}
+"<="            { yield (MENORIGUAL_, yylval.token = MENORIGUAL_);}
 ","             { yield (COMA_);   }
 ";"             { yield (PUNTCOMA_); }
 

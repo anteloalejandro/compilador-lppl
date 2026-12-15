@@ -43,6 +43,8 @@
     int tipo;
   } expre;
 
+  int token;
+
   char *iden;
 }
 
@@ -51,11 +53,11 @@
 %token INT_ BOOL_
 
 // OPERADORES ARITMÉTICOS
-%token MAS_ MENOS_ POR_ DIV_
+%token <token> MAS_ MENOS_ POR_ DIV_
 
 // OPERADORES LÓGICOS
-%token MAYOR_ MENOR_ MAYORIGUAL_ MENORIGUAL_ IGUAL_ DESIGUAL_
-%token NOT_ AND_ OR_
+%token <token> MAYOR_ MENOR_ MAYORIGUAL_ MENORIGUAL_ IGUAL_ DESIGUAL_
+%token <token> NOT_ AND_ OR_
 
 // OTROS OPERADORES
 %token ASIG_
@@ -86,7 +88,7 @@
 %type <tipo> tipoSimp
 %type <expre> expre expreOP
 %type <expre> expreLogic expreIgual expreRel expreAd expreMul expreUna expreSufi
-%type <tipo> opUna // para diferenciar entre +/- y !.
+%type <token> opUna opMul opAd opRel opIgual opLogic
 %type <tipo> paramAct listParamAct
 
 
@@ -511,14 +513,31 @@ expreMul: expreUna { $$ = $1; }
 expreUna: expreSufi { $$ = $1; }
         | opUna expreUna
         {
+          int t_op = $1 == NOT_ ? T_LOGICO : T_ENTERO;
           // expreUna puede ser ENTERO (+/- expreUna)
           // o LOGICO (! expreUna)
-          comprueba_tipo("expreUna", $1, $2.tipo);
-          $$.tipo = $1;
-          $$.desp = creaVarTemp();
+          comprueba_tipo("expreUna", t_op, $2.tipo);
+          $$.tipo = t_op;
 
-          // TODO: emitir operación.
-          // hará falta saber concretamente que operación tenemos
+          switch ($1) {
+            case MAS_:
+              // en este caso no hay que hacer nada, +x == x
+              $$.desp = $2.desp; 
+              break;
+            case MENOS_:
+              // cambio de signo
+              $$.desp = creaVarTemp();
+              emite(ESIG, crArgPos(niv, $2.desp), SIN_ARG, crArgPos(niv, $$.desp));
+              break;
+            case NOT_:
+              // Cambia el 1 a 0 y el 0 a 1.
+              $$.desp = creaVarTemp();
+              // Usamos la resta 1 - x.
+              // - Si x == 0 → 1
+              // - Si x == 1 → 0
+              // Si por algún motivo el número no es 0 o 1, no irá bien.
+              emite(EDIF, crArgEnt(1), crArgPos(niv, $2.desp), crArgPos(niv, $$.desp));
+          }
         }
         ;
 
@@ -531,7 +550,6 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
              yyerrorf("<%s> no ha sido declarado", $1);
            }
 
-           // TODO: Reservar espacio para el valor de retorno... ¿es esto?
            $$.desp = s.d;
            $$.tipo = s.t;
          }
@@ -553,9 +571,9 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
             $$.tipo = d.telem;
            }
 
-           $$.desp = s.d;
-
-           // TODO: Emitir asignación de vectores
+           // Sacar valor del vector
+           $$.desp = creaVarTemp();
+           emite(EAV, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
          }
          | IDEN_
          {
@@ -603,9 +621,7 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
            emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
 
            // Desapilar y asignar el valor de retorno
-           emite(EPOP, crArgPos(niv, $$.desp), SIN_ARG, SIN_ARG); // $<desp>2 hace las veces de $$.desp, de momento
-
-           // TODO: Probablemente haga falta asignar $<desp>2 a $$.desp para usarlo en otras producciones
+           emite(EPOP, crArgPos(niv, $$.desp), SIN_ARG, SIN_ARG);
          }
          ;
 
@@ -625,29 +641,29 @@ paramAct: { $$ = insTdD(-1, T_VACIO); }
         | listParamAct { $$ = $1; }
         ;
 
-opUna: MAS_ { $$ = T_ENTERO; }
-     | MENOS_ { $$ = T_ENTERO; }
-     | NOT_ { $$ = T_LOGICO; }
+opUna: MAS_ { $$ = $1; }
+     | MENOS_ { $$ = $1; }
+     | NOT_ { $$ = $1; }
      ;
 
-opMul: POR_
-     | DIV_
+opMul: POR_ { $$ = $1; }
+     | DIV_ { $$ = $1; }
      ;
-opAd: MAS_
-    | MENOS_
+opAd: MAS_ { $$ = $1; }
+    | MENOS_ { $$ = $1; }
     ;
 
-opRel: MAYOR_
-     | MENOR_
-     | MAYORIGUAL_
-     | MENORIGUAL_
+opRel: MAYOR_ { $$ = $1; }
+     | MENOR_ { $$ = $1; }
+     | MAYORIGUAL_ { $$ = $1; }
+     | MENORIGUAL_ { $$ = $1; }
      ;
 
-opIgual: IGUAL_
-       | DESIGUAL_
+opIgual: IGUAL_ { $$ = $1; }
+       | DESIGUAL_ { $$ = $1; }
        ;
 
-opLogic: AND_
-       | OR_
+opLogic: AND_ { $$ = $1; }
+       | OR_ { $$ = $1; }
        ;
 %%
