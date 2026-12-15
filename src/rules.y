@@ -528,9 +528,18 @@ expreSufi: const { $$ = $1.tipo; }
             $$ = d.telem;
            }
          }
-         | IDEN_ PARA_ paramAct PARC_
+         | IDEN_
+         {
+           // Inicializa valor de retorno: Crea variable temporal y reserva espacio
+           $<desp>$ = creaVarTemp();
+           // el valor de retorno siempre es un tipo simple
+           emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
+         }
+         PARA_ paramAct PARC_
 		     {
            SIMB s = obtTdS($1);
+           INF inf = obtTdD(s.ref);
+
            if (s.t == T_ERROR) {
              yyerrorf("<%s> no ha sido declarado", $1);
              $$ = T_ERROR;
@@ -543,11 +552,10 @@ expreSufi: const { $$ = $1.tipo; }
              yyerrorf("<%s> no es una función", $1);
              $$ = T_ERROR;
            } else {
-             INF inf = obtTdD(s.ref);
              if (inf.tipo == T_ERROR) {
                yyerrorf("ALGO HA IDO MAL: %s es una función, pero no está en la TdD.", $1);
                $$ = T_ERROR;
-             } else if (!cmpDom(s.ref, $3)) {
+             } else if (!cmpDom(s.ref, $4)) {
                yyerrorf("Error en los parámetros de la llamada a <%s>", $1);
                $$ = T_ERROR;
              } else {
@@ -555,21 +563,31 @@ expreSufi: const { $$ = $1.tipo; }
              }
            }
 
-           // TODO: Llamada a la función
 
-           // TODO: Desapilar el segmento de parámetros
+           // Llamada a la función.
+           // Para las funciones, `d` siempre es global,
+           // por tanto es absoluto y vale como etiqueta.
+           emite(CALL, SIN_ARG, SIN_ARG, crArgEtq(s.d));
 
-           // TODO: Desapilar y asignar el valor de retorno
+           // Desapilar el segmento de parámetros
+           emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
+
+           // Desapilar y asignar el valor de retorno
+           emite(EPOP, crArgPos(niv, $<desp>2), SIN_ARG, SIN_ARG); // $<desp>2 hace las veces de $$.desp, de momento
+
+           // TODO: Probablemente haga falta asignar $<desp>2 a $$.desp para usarlo en otras producciones
          }
          ;
 
 listParamAct: expre
             {
               $$ = insTdD(-1, $1.tipo);
+              emite(EPUSH, crArgPos(niv, $1.desp), SIN_ARG, SIN_ARG);
             }
             | expre COMA_ listParamAct
             {
               $$ = insTdD($3, $1.tipo);
+              emite(EPUSH, crArgPos(niv, $1.desp), SIN_ARG, SIN_ARG);
             }
             ;
 
