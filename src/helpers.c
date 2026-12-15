@@ -1,6 +1,7 @@
 #include "helpers.h"
 #include "header.h"
 #include "libtds.h"
+#include "libgci.h"
 #include <stdio.h>
 #include <stdarg.h>
 
@@ -93,4 +94,18 @@ int reconcilia_tipos(int tipo_a, int tipo_b) {
   }
 
   return tipo;
+}
+
+void emite_asigna_bool(int op_salto, TIPO_ARG arg1, TIPO_ARG arg2, TIPO_ARG res) {
+  // Asigna 1, inicialmente, a la variable temporal
+  emite(EASIG, crArgEnt(1), SIN_ARG, res);
+  // Rellenaremos a futuro la etiqueta que se salta la asignación a 0
+  int eti_fin = creaLans(si);
+  // Si la operación de relación tiene éxito, nos saltamos la asignación a 0
+  emite(op_salto, arg1, arg2, RELLENO);
+  // Si la operación no tiene éxito, el salto no se efectúa, y se
+  // ejecuta esta instrucción en código intermedio, que asigna 0.
+  emite(EASIG, crArgEnt(0), SIN_ARG, res);
+  // Rellenamos la etiqueta de salto.
+  completaLans(eti_fin, SIGINST);
 }

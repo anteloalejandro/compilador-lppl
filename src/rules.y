@@ -8,11 +8,6 @@
   int dvar_copy;
   int desp_param;
 
-  #define SIN_ARG crArgNul()
-  #define RELLENO SIN_ARG
-  #define SIGINST crArgEtq(si)
-  #define DESP    crArgEnt(dvar)
-
   int dir_main;
 %}
 
@@ -451,7 +446,18 @@ expreLogic: expreIgual { $$ = $1; }
             $$.desp = creaVarTemp();
 
             // TODO: emitir operación.
-            // hará falta saber concretamente que operación tenemos
+            switch ($2) {
+              case AND_:
+                // implementamos el AND como multiplicación de valores incluidos en {0,1}
+                emite(EMULT, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                break;
+              case OR_:
+                // implementamos el OR como suma de valores incluidos en {0,1}...
+                emite(ESUM, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                // ... y lo acotamos de nuevo a {0,1}
+                emite_asigna_bool(EMAYEQ, crArgPos(niv, $$.desp), crArgEnt(1), crArgPos(niv, $$.desp));
+                break;
+            }
           }
           ;
 
@@ -473,8 +479,13 @@ expreIgual: expreRel { $$ = $1; }
             $$.tipo = T_LOGICO;
             $$.desp = creaVarTemp();
 
-            // TODO: emitir operación.
-            // hará falta saber concretamente que operación tenemos
+            int op;
+            switch ($2) {
+              case IGUAL_: op = EIGUAL; break;
+              case DESIGUAL_: op = EDIST; break;
+            }
+
+            emite_asigna_bool(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
           }
           ;
 
@@ -497,17 +508,7 @@ expreRel: expreAd { $$ = $1; }
             case MENORIGUAL_: op = EMENEQ; break;
           }
 
-          // Asigna 1, inicialmente, a la variable temporal
-          emite(EASIG, crArgEnt(1), SIN_ARG, crArgPos(niv, $$.desp));
-          // Rellenaremos a futuro la etiqueta que se salta la asignación a 0
-          int eti_fin = creaLans(si);
-          // Si la operación de relación tiene éxito, nos saltamos la asignación a 0
-          emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), RELLENO);
-          // Si la operación no tiene éxito, el salto no se efectúa, y se
-          // ejecuta esta instrucción en código intermedio, que asigna 0.
-          emite(EASIG, crArgEnt(0), SIN_ARG, crArgPos(niv, $$.desp));
-          // Rellenamos la etiqueta de salto.
-          completaLans(eti_fin, SIGINST);
+          emite_asigna_bool(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
         }
         ;
 
