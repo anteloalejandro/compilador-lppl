@@ -128,9 +128,21 @@ decla: declaVar
      | declaFunc
      ;
 
-const: CTE_ { $$ = (struct constante){ .cte = $1, .tipo = T_ENTERO, .desp = creaVarTemp() }; }
-     | TRUE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; }
-     | FALSE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; }
+const: CTE_
+     {
+       $$ = (struct constante){ .cte = $1, .tipo = T_ENTERO, .desp = creaVarTemp() }; 
+       emite(EASIG, crArgEnt($1), SIN_ARG, crArgPos(niv, $$.desp));
+     }
+     | TRUE_
+     {
+       $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; 
+       emite(EASIG, crArgEnt($1), SIN_ARG, crArgPos(niv, $$.desp));
+     }
+     | FALSE_
+     {
+       $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; 
+       emite(EASIG, crArgEnt($1), SIN_ARG, crArgPos(niv, $$.desp));
+     }
      ;
 
 tipoSimp: BOOL_ { $$ = T_LOGICO; }
