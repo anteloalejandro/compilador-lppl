@@ -24,8 +24,8 @@
 
   struct constante {
     int cte;
-    int tipo;
     int desp;
+    int tipo;
   } constante;
 
   struct var {
@@ -84,9 +84,8 @@
 %type <constante> const
 
 %type <tipo> tipoSimp
-%type <expre> expre
-%type <tipo> expreOP 
-%type <tipo> expreLogic expreIgual expreRel expreAd expreMul expreUna expreSufi
+%type <expre> expre expreOP
+%type <expre> expreLogic expreIgual expreRel expreAd expreMul expreUna expreSufi
 %type <tipo> opUna // para diferenciar entre +/- y !.
 %type <tipo> paramAct listParamAct
 
@@ -156,7 +155,6 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
 
           $$ = creaVarTemp();
 
-          // TODO: const debe tener desp como atributo, y debe usar creaVarTemp
           emite(EASIG, crArgPos(niv, $4.desp), SIN_ARG, crArgPos(niv, $$));
         }
         | tipoSimp IDEN_ CORA_ CTE_ CORC_ PUNTCOMA_
@@ -366,18 +364,20 @@ instIter: FOR_ PARA_ expreOP PUNTCOMA_ expre PUNTCOMA_ expreOP PARC_ inst
         }
         ;
 
-expreOP:  {$$ = T_VACIO;}
+expreOP:  {$$ = (struct expre) { .desp = 0, .tipo = T_VACIO };}
        | expre {
           if ($1.tipo != T_ERROR && $1.tipo != T_ENTERO && $1.tipo != T_LOGICO){
             yyerrorf("La 'expreOP' del for debe ser de tipo simple, pero es %s", string_tipo[$1.tipo]);
-            $$ = T_ERROR;
+            $$.tipo = T_ERROR;
           } else {
-            $$ = $1.tipo;
+            $$.tipo = $1.tipo;
           }
+
+          $$.desp = $1.desp;
        }
        ;
 
-expre: expreLogic { $$.tipo = $1; }
+expre: expreLogic { $$ = $1; }
      | IDEN_ ASIG_ expre
      {
        SIMB s = obtTdS($1);
@@ -390,48 +390,54 @@ expre: expreLogic { $$.tipo = $1; }
       $$.tipo = s.t;
      }
      | IDEN_ CORA_ expre CORC_ ASIG_ expre
-      {
-        SIMB s = obtTdS($1);
-        if (s.t == T_ERROR) {
-          yyerrorf("Identificador <%s> no declarado", $1);
-        } else if (s.t != T_ARRAY) {
-          yyerrorf("<%s> no es de tipo T_ARRAY", $1);
-        } else {
-          if ($3.tipo != T_ENTERO) {
-            yyerrorf("El subíndice de <%s> debe ser un entero", $1);
-          }
+     {
+       SIMB s = obtTdS($1);
+       if (s.t == T_ERROR) {
+         yyerrorf("Identificador <%s> no declarado", $1);
+       } else if (s.t != T_ARRAY) {
+         yyerrorf("<%s> no es de tipo T_ARRAY", $1);
+       } else {
+         if ($3.tipo != T_ENTERO) {
+           yyerrorf("El subíndice de <%s> debe ser un entero", $1);
+         }
 
-          DIM d = obtTdA(s.ref);
-          if ($6.tipo != d.telem) {
-            yyerrorf("<%s> es un %s[], se ha intentado asignar un %s",
-              $1,
-              string_tipo[d.telem],
-              string_tipo[$6.tipo]
-            );
-          }
-        }
+         DIM d = obtTdA(s.ref);
+         if ($6.tipo != d.telem) {
+           yyerrorf("<%s> es un %s[], se ha intentado asignar un %s",
+             $1,
+             string_tipo[d.telem],
+             string_tipo[$6.tipo]
+           );
+         }
+       }
 
-        // NOTA: No sabemos el valor de expre en este punto,
-        // porque puede ser un `const` (sabemos su valor)
-        // o otra cosa (no sabemos su valor).
-        // DIM d = obtTdA(s.ref);
-        // if ($3 == 0 || $3 >= d.nelem) {
-        //   yyerror("El subíndice de %s es %d, debe estar en el rango (0..%d)", $1, $3, d.nelem);
-        // }
+       // NOTA: No sabemos el valor de expre en este punto,
+       // porque puede ser un `const` (sabemos su valor)
+       // o otra cosa (no sabemos su valor).
+       // DIM d = obtTdA(s.ref);
+       // if ($3 == 0 || $3 >= d.nelem) {
+       //   yyerror("El subíndice de %s es %d, debe estar en el rango (0..%d)", $1, $3, d.nelem);
+       // }
 
-        // en C, las asignaciones devuelven el valor que asignan
-        $$ = $6;
-      }
-      
+       // en C, las asignaciones devuelven el valor que asignan
+       $$.tipo = $6.tipo;
+       $$.desp = s.d;
+
+       // TODO: emitir asignación a vector
+     }
      ;
 
 expreLogic: expreIgual { $$ = $1; }
           | expreLogic opLogic expreIgual
           {
-            comprueba_tipo_l("expreLogic", T_LOGICO, $1);
-            comprueba_tipo_r("expreLogic", T_LOGICO, $3);
+            comprueba_tipo_l("expreLogic", T_LOGICO, $1.tipo);
+            comprueba_tipo_r("expreLogic", T_LOGICO, $3.tipo);
 
-            $$ = T_LOGICO;
+            $$.tipo = T_LOGICO;
+            $$.desp = creaVarTemp();
+
+            // TODO: emitir operación.
+            // hará falta saber concretamente que operación tenemos
           }
           ;
 
@@ -440,17 +446,21 @@ expreIgual: expreRel { $$ = $1; }
           {
             // expreIgual puede ser tipo entero si viene de expreRel,
             // o tipo lógico por por expreRel o la segunda producción.
-            comprueba_tipo_simple_l("exprIgual", $1);
+            comprueba_tipo_simple_l("exprIgual", $1.tipo);
 
             // expreRel puede ser tipo entero si viene de expreAd,
             // o tipo lógico por la segunda producción.
-            comprueba_tipo_simple_r("exprIgual", $3);
+            comprueba_tipo_simple_r("exprIgual", $3.tipo);
 
-            if ($1 != $3) {
+            if ($1.tipo != $3.tipo) {
               yyerror("Sólo se pueden comparar dos expresiones con el mismo tipo");
             }
 
-            $$ = T_LOGICO;
+            $$.tipo = T_LOGICO;
+            $$.desp = creaVarTemp();
+
+            // TODO: emitir operación.
+            // hará falta saber concretamente que operación tenemos
           }
           ;
 
@@ -459,30 +469,42 @@ expreRel: expreAd { $$ = $1; }
         {
           // NOTA: Si consideramos que se pueden comparar
           // dos bool también, habría que cambiar esto.
-          comprueba_tipo_l("expreRel", T_ENTERO, $1);
-          comprueba_tipo_r("expreRel", T_ENTERO, $3);
+          comprueba_tipo_l("expreRel", T_ENTERO, $1.tipo);
+          comprueba_tipo_r("expreRel", T_ENTERO, $3.tipo);
 
-          $$ = T_LOGICO;
+          $$.tipo = T_LOGICO;
+          $$.desp = creaVarTemp();
+
+          // TODO: emitir operación.
+          // hará falta saber concretamente que operación tenemos
         }
         ;
 
 expreAd: expreMul { $$ = $1; }
        | expreAd opAd expreMul
        {
-         comprueba_tipo_l("expreAd", T_ENTERO, $1);
-         comprueba_tipo_r("expreAd", T_ENTERO, $3);
+         comprueba_tipo_l("expreAd", T_ENTERO, $1.tipo);
+         comprueba_tipo_r("expreAd", T_ENTERO, $3.tipo);
 
-         $$ = T_ENTERO;
+         $$.tipo = T_ENTERO;
+         $$.desp = creaVarTemp();
+
+         // TODO: emitir operación.
+         // hará falta saber concretamente que operación tenemos
        }
        ;
 
 expreMul: expreUna { $$ = $1; }
         | expreMul opMul expreUna
         {
-          comprueba_tipo_l("expreMul", T_ENTERO, $1);
-          comprueba_tipo_r("expreMul", T_ENTERO, $3);
+          comprueba_tipo_l("expreMul", T_ENTERO, $1.tipo);
+          comprueba_tipo_r("expreMul", T_ENTERO, $3.tipo);
 
-          $$ = T_ENTERO;
+          $$.tipo = T_ENTERO;
+          $$.desp = creaVarTemp();
+
+          // TODO: emitir operación.
+          // hará falta saber concretamente que operación tenemos
         }
         ;
 
@@ -491,13 +513,17 @@ expreUna: expreSufi { $$ = $1; }
         {
           // expreUna puede ser ENTERO (+/- expreUna)
           // o LOGICO (! expreUna)
-          comprueba_tipo("expreUna", $1, $2);
-          $$ = $1;
+          comprueba_tipo("expreUna", $1, $2.tipo);
+          $$.tipo = $1;
+          $$.desp = creaVarTemp();
+
+          // TODO: emitir operación.
+          // hará falta saber concretamente que operación tenemos
         }
         ;
 
-expreSufi: const { $$ = $1.tipo; }
-         | PARA_ expre PARC_ { $$ = $2.tipo; }
+expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
+         | PARA_ expre PARC_ { $$ = $2; }
          | IDEN_
          {
            SIMB s = obtTdS($1);
@@ -505,9 +531,9 @@ expreSufi: const { $$ = $1.tipo; }
              yyerrorf("<%s> no ha sido declarado", $1);
            }
 
-           // TODO: Reservar espacio para el valor de retorno
-
-           $$ = s.t;
+           // TODO: Reservar espacio para el valor de retorno... ¿es esto?
+           $$.desp = s.d;
+           $$.tipo = s.t;
          }
          | IDEN_ CORA_ expre CORC_
          {
@@ -515,18 +541,21 @@ expreSufi: const { $$ = $1.tipo; }
 
            if (s.t == T_ERROR) {
              yyerrorf("<%s> no ha sido declarado", $1);
-             $$ = T_ERROR;
+             $$.tipo = T_ERROR;
            } else if (s.t != T_ARRAY) {
              yyerrorf("<%s> debería ser un T_ARRAY, pero es un %s", $1, string_tipo[s.t]);
-             $$ = T_ERROR;
+             $$.tipo = T_ERROR;
            } else {
             DIM d = obtTdA(s.ref);
             if ($3.tipo != T_ENTERO) {
               yyerror("El subíndice debe ser T_ENTERO");
             }
-
-            $$ = d.telem;
+            $$.tipo = d.telem;
            }
+
+           $$.desp = s.d;
+
+           // TODO: Emitir asignación de vectores
          }
          | IDEN_
          {
@@ -537,12 +566,13 @@ expreSufi: const { $$ = $1.tipo; }
          }
          PARA_ paramAct PARC_
 		     {
+		       $$.desp = $<desp>2;
            SIMB s = obtTdS($1);
            INF inf = obtTdD(s.ref);
 
            if (s.t == T_ERROR) {
              yyerrorf("<%s> no ha sido declarado", $1);
-             $$ = T_ERROR;
+             $$.tipo = T_ERROR;
            } else if (s.ref == -1 || s.t == T_ARRAY) {
              // NOTA: Si $1 es el nombre de una variable ya insertada en la TdS,
              // s.t no es T_ERROR pero s.ref es -1. En ese caso, obtTdD devuelve
@@ -550,16 +580,16 @@ expreSufi: const { $$ = $1.tipo; }
              // Del mismo modo, $1 podría ser un T_ARRAY, en cuyo caso s.ref no
              // será -1, pero no será válido.
              yyerrorf("<%s> no es una función", $1);
-             $$ = T_ERROR;
+             $$.tipo = T_ERROR;
            } else {
              if (inf.tipo == T_ERROR) {
                yyerrorf("ALGO HA IDO MAL: %s es una función, pero no está en la TdD.", $1);
-               $$ = T_ERROR;
+               $$.tipo = T_ERROR;
              } else if (!cmpDom(s.ref, $4)) {
                yyerrorf("Error en los parámetros de la llamada a <%s>", $1);
-               $$ = T_ERROR;
+               $$.tipo = T_ERROR;
              } else {
-               $$ = inf.tipo;
+               $$.tipo = inf.tipo;
              }
            }
 
@@ -573,7 +603,7 @@ expreSufi: const { $$ = $1.tipo; }
            emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
 
            // Desapilar y asignar el valor de retorno
-           emite(EPOP, crArgPos(niv, $<desp>2), SIN_ARG, SIN_ARG); // $<desp>2 hace las veces de $$.desp, de momento
+           emite(EPOP, crArgPos(niv, $$.desp), SIN_ARG, SIN_ARG); // $<desp>2 hace las veces de $$.desp, de momento
 
            // TODO: Probablemente haga falta asignar $<desp>2 a $$.desp para usarlo en otras producciones
          }
