@@ -355,6 +355,17 @@ instSelec: IF_ PARA_ expre PARC_ inst ELSE_ inst
            if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
              yyerror("La expresión del 'if' debe ser lógica");
            }
+          if ($3.tipo 1 != T_ERROR) {
+          int etq_else = creaLans(si);
+          emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), crArgEtq(etq_else));
+
+          int etq_fin = creaLans(si);
+          emite(GOTOS, SIN_ARG, SIN_ARG, crARgETq(etq_fin));
+
+          completaLans(etq_else, SIGINST);
+
+          completaLans(etq_fin, SIGINST);
+          }
          }
          ;
 
