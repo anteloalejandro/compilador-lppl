@@ -407,7 +407,10 @@ expre: expreLogic { $$ = $1; }
          comprueba_tipo("expre", s.t, $3.tipo);
        }
 
-      $$.tipo = s.t;
+       $$.tipo = s.t;
+       $$.desp = s.d; // no hace falta var nueva
+       // Asigna el valor que contiene expr
+       emite(EASIG, crArgPos(niv, $3.desp), SIN_ARG, crArgPos(niv, $$.desp));
      }
      | IDEN_ CORA_ expre CORC_ ASIG_ expre
      {
@@ -443,7 +446,8 @@ expre: expreLogic { $$ = $1; }
        $$.tipo = $6.tipo;
        $$.desp = s.d;
 
-       // TODO: emitir asignación a vector
+       // Emitir asignación de a posición de vector
+       emitir(EVA, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
      }
      ;
 
