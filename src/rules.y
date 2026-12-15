@@ -25,6 +25,7 @@
   struct constante {
     int cte;
     int tipo;
+    int desp;
   } constante;
 
   struct var {
@@ -91,6 +92,8 @@
 %type <tipo> paramForm listParamForm
 %type <bloque> bloque
 
+%type <desp> declaVar declaVarLocal
+
 %%
 programa:
         {
@@ -122,9 +125,9 @@ decla: declaVar
      | declaFunc
      ;
 
-const: CTE_ { $$ = (struct constante){ .cte = $1, .tipo = T_ENTERO }; }
-     | TRUE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO }; }
-     | FALSE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO }; }
+const: CTE_ { $$ = (struct constante){ .cte = $1, .tipo = T_ENTERO, .desp = creaVarTemp() }; }
+     | TRUE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; }
+     | FALSE_ { $$ = (struct constante){ .cte = $1, .tipo = T_LOGICO, .desp = creaVarTemp() }; }
      ;
 
 tipoSimp: BOOL_ { $$ = T_LOGICO; }
@@ -148,6 +151,11 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
           }
+
+          $$ = creaVarTemp();
+
+          // TODO: const debe tener desp como atributo, y debe usar creaVarTemp
+          emite(EASIG, crArgPos(niv, $4.desp), SIN_ARG, crArgPos(niv, $$));
         }
         | tipoSimp IDEN_ CORA_ CTE_ CORC_ PUNTCOMA_
         {
@@ -165,32 +173,34 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
           }
+
+          $$ = creaVarTemp();
         }
         ;
 
-declaVarLocal: 
-             | declaVarLocal declaVar
+declaVarLocal: { $$ = 0; }
+             | declaVarLocal declaVar { $$ = $1 + $2; }
              ;
 
 listParamForm: tipoSimp IDEN_ 
 			 { 
 			   $$ = insTdD(-1, $1);
-               if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-                 desp_param -= TALLA_TIPO_SIMPLE;
-               } else {
-                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
-               }
-             }
-             | tipoSimp IDEN_ COMA_ listParamForm
-             {
-               $$ = insTdD($4, $1);
-               if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-                 desp_param -= TALLA_TIPO_SIMPLE;
-               } else {
-                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
-               }
-             }
-             ;
+         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
+           desp_param -= TALLA_TIPO_SIMPLE;
+         } else {
+           yyerrorf("Identificador de parámetro <%s> repetido", $2);
+         }
+       }
+       | tipoSimp IDEN_ COMA_ listParamForm
+       {
+         $$ = insTdD($4, $1);
+         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
+           desp_param -= TALLA_TIPO_SIMPLE;
+         } else {
+           yyerrorf("Identificador de parámetro <%s> repetido", $2);
+         }
+       }
+       ;
 
 paramForm: { $$ = insTdD(-1, T_VACIO); }
          | listParamForm { $$ = $1; } 
