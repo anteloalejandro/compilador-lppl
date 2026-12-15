@@ -351,11 +351,11 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
           ;
 
 instSelec: IF_ PARA_ expre PARC_ inst ELSE_ inst
-        {
-          if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
-            yyerror("La expresión del 'if' debe ser lógica");
-          }
-        }
+         {
+           if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
+             yyerror("La expresión del 'if' debe ser lógica");
+           }
+         }
          ;
 
 instIter: FOR_ PARA_ expreOP PUNTCOMA_ expre PUNTCOMA_ expreOP PARC_ inst
@@ -477,8 +477,16 @@ expreRel: expreAd { $$ = $1; }
           $$.tipo = T_LOGICO;
           $$.desp = creaVarTemp();
 
+          int op;
+          switch ($2) {
+            case MAYOR_: op = EMAY; break;
+            case MENOR_: op = EMEN; break;
+            case MAYORIGUAL_: op = EMAYEQ; break;
+            case MENORIGUAL_: op = EMENEQ; break;
+          }
+
           // TODO: emitir operación.
-          // hará falta saber concretamente que operación tenemos
+          // Tendremos que hacerlo usando saltos
         }
         ;
 
@@ -491,8 +499,13 @@ expreAd: expreMul { $$ = $1; }
          $$.tipo = T_ENTERO;
          $$.desp = creaVarTemp();
 
-         // TODO: emitir operación.
-         // hará falta saber concretamente que operación tenemos
+         int op;
+         switch($2) {
+           case MAS_: op = ESUM; break;
+           case MENOS_: op = EDIF; break;
+         }
+
+         emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
        }
        ;
 
@@ -505,8 +518,13 @@ expreMul: expreUna { $$ = $1; }
           $$.tipo = T_ENTERO;
           $$.desp = creaVarTemp();
 
-          // TODO: emitir operación.
-          // hará falta saber concretamente que operación tenemos
+          int op;
+          switch ($2) {
+            case POR_: op = EMULT; break;
+            case DIV_: op = EDIVI; break;
+          }
+
+          emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
         }
         ;
 
