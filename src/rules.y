@@ -180,12 +180,11 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
           int ref = insTdA($1, elems);
 
           if (insTdS($2, VARIABLE, T_ARRAY, niv, dvar, ref)) {
+            $$ = dvar; // dvar es, en este punto, la dirección base del array.
             dvar += TALLA_TIPO_SIMPLE * elems;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
           }
-
-          $$ = dvar // dvar es, en este punto, la dirección base del array.
         }
         ;
 
@@ -449,7 +448,7 @@ expre: expreLogic { $$ = $1; }
        $$.desp = s.d;
 
        // Emitir asignación de a posición de vector
-       emitir(EVA, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+       emite(EVA, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
      }
      ;
 
