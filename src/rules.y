@@ -246,17 +246,11 @@ declaFunc: tipoSimp IDEN_
              completaLans(dir_main, SIGINST);
 		       }
 
-           // Cargar los enlaces de control
-           emite(PUSHENL, SIN_ARG, SIN_ARG, SIN_ARG);
-           emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); 
            // guarda en la pila el FP del llamador (función)
            emite(PUSHFP, SIN_ARG, SIN_ARG, SIN_ARG);
            // actualiza el FP
            emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); // FP = TOP
 
-           // Reserva de espacio para variables locales y temporales
-           $<dir>$ = creaLans(si); 
-           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
            // reserva espacio para el área de datos. se rellena con `dvar`, no con `si`
            $<dir>$ = creaLans(si); // area_datos = creaLans
            emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
