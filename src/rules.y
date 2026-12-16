@@ -112,6 +112,8 @@ programa:
           if (s.t == T_ERROR) {
             yyerror("NO HAY UNA FUNCIÓN `main`");
           }
+          //completar las Lans
+          completaLans(dir_main, s.d);
         }
         ;
 
@@ -245,14 +247,16 @@ declaFunc: tipoSimp IDEN_
 		       }
 
            // Cargar los enlaces de control
-
+           emite(PUSHENL, SIN_ARG, SIN_ARG, SIN_ARG);
+           emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); 
            // guarda en la pila el FP del llamador (función)
            emite(PUSHFP, SIN_ARG, SIN_ARG, SIN_ARG);
            // actualiza el FP
            emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); // FP = TOP
 
            // Reserva de espacio para variables locales y temporales
-
+           $<dir>$ = creaLans(si); 
+           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
            // reserva espacio para el área de datos. se rellena con `dvar`, no con `si`
            $<dir>$ = creaLans(si); // area_datos = creaLans
            emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
@@ -266,7 +270,7 @@ declaFunc: tipoSimp IDEN_
 		       }
 
            // CLEANUP AL ACABAR LA FUNCIÓN
-
+           
            // Indica cuanto espacio debemos reservar para los datos.
            // DESP viene de dvar, que se ha ido actualizando en bloque.
            // Esto hay que hacerlo antes de recuperar dvar, lógicamente.
@@ -324,6 +328,36 @@ instSwitch: SWITCH_ IDEN_ LLAVA_ Less Equal Greater LLAVC_
             } else if (s.t != T_ENTERO || s.ref != REF_SIMPLE) {
               yyerror("El identificador del switch debe ser de tipo entero");
             }
+            $<dir>$ = creaLans(si);
+            emite(EMEN, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
+          }
+          {
+            SIMB s = obtTdS($2);
+            $<dir>$ = creaLans(si);
+            emite(EMAY, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
+          }
+          {
+            SIMB s = obtTdS($2);
+            $<dir>$ = creaLans(si);
+            emite(EIGUAL, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
+
+            completaLans($<dir>4, crArgEtq(si));
+          }
+          Less
+          {
+            $<dir>$ = creaLans(si);
+            emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+            completaLans($<dir>5, crArgEtq(si));
+          }
+          Equal
+          {
+            $<dir>$ = creaLans(si);
+            emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+            completaLans($<dir>6, crArgEtq(si));
+          }
+          Greater LLAVC_
+          {
+            completaLans(fusionaLans($<dir>8, $<dir>10), crArgEtq(si));
           }
           ;
 
