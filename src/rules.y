@@ -112,8 +112,6 @@ programa:
           if (s.t == T_ERROR) {
             yyerror("NO HAY UNA FUNCIÓN `main`");
           }
-          //completar las Lans
-          completaLans(dir_main, s.d);
         }
         ;
 
