@@ -481,7 +481,7 @@ expre: expreLogic { $$ = $1; }
        $$.desp = s.d;
 
        // Emitir asignación de a posición de vector
-       emite(EVA, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
      }
      ;
 
@@ -661,7 +661,7 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
 
            // Sacar valor del vector
            $$.desp = creaVarTemp();
-           emite(EAV, crArgPos(niv, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+           emite(EAV, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
          }
          | IDEN_
          {
