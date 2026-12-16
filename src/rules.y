@@ -33,6 +33,12 @@
     int tipo;
   } bloque;
 
+  // TODO: Hay producciones en las que asignamos
+  // el desp de una variable, pero se pierde su nivel,
+  // que es imprescindible para diferenciar si es un desp
+  // global o local a la función actual. Tenemos 2 opciones:
+  // - En lugar de asignar $$.desp = s.d, asignar a creaVarTemp y usar emite para cargar el valor.
+  // - Añadir niv a expre, y asignar $$.niv = s.d cada vez que se hace $$.desp = s.d.
   struct expre {
     int desp;
     int tipo;
@@ -443,6 +449,7 @@ expre: expreLogic { $$ = $1; }
 
        $$.tipo = s.t;
        $$.desp = s.d; // no hace falta var nueva
+       $$.niv = s.n;
        // Asigna el valor que contiene expr
        emite(EASIG, crArgPos(niv, $3.desp), SIN_ARG, crArgPos(niv, $$.desp));
      }
@@ -478,7 +485,7 @@ expre: expreLogic { $$ = $1; }
 
        // en C, las asignaciones devuelven el valor que asignan
        $$.tipo = $6.tipo;
-       $$.desp = s.d;
+       $$.desp = creaVarTemp(); // TODO: Aquí no se qué va
 
        // Emitir asignación de a posición de vector
        emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
@@ -640,6 +647,7 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
 
            $$.desp = s.d;
            $$.tipo = s.t;
+           $$.niv = s.n; // TODO:Hace falta guardar el nivel para casos como este
          }
          | IDEN_ CORA_ expre CORC_
          {
