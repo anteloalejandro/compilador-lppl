@@ -384,22 +384,29 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
           }
           ;
 
-instSelec: IF_ PARA_ expre PARC_ inst ELSE_ inst
+instSelec: IF_ PARA_ expre
          {
            if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
              yyerror("La expresión del 'if' debe ser lógica");
            }
-          if ($3.tipo != T_ERROR) {
-          int etq_else = creaLans(si);
-          emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), crArgEtq(etq_else));
 
-          int etq_fin = creaLans(si);
-          emite(GOTOS, SIN_ARG, SIN_ARG, crArgEtq(etq_fin));
+           int etq_else = creaLans(si);
+           emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), RELLENO); // relleno es eq_else
+           $<dir>$ = etq_else;
+         }
+         PARC_ inst ELSE_
+         {
+           int etq_else = $<dir>4;
+           int etq_fin = creaLans(si);
+           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO); // relleno es etq_fin
 
-          completaLans(etq_else, SIGINST);
-
-          completaLans(etq_fin, SIGINST);
-          }
+           completaLans(etq_else, SIGINST);
+           $<dir>$ = etq_fin;
+         }
+         inst
+         {
+           int etq_fin = $<dir>8;
+           completaLans(etq_fin, SIGINST);
          }
          ;
 
