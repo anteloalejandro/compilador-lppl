@@ -23,11 +23,6 @@
     int tipo;
   } constante;
 
-  struct var {
-    int desp;
-    int tipo;
-  } var;
-
   struct bloque {
     int ret;
     int tipo;
@@ -36,9 +31,11 @@
   // TODO: Hay producciones en las que asignamos
   // el desp de una variable, pero se pierde su nivel,
   // que es imprescindible para diferenciar si es un desp
-  // global o local a la función actual. Tenemos 2 opciones:
+  // global o local a la función actual. Tenemos 3 opciones:
   // - En lugar de asignar $$.desp = s.d, asignar a creaVarTemp y usar emite para cargar el valor.
-  // - Añadir niv a expre, y asignar $$.niv = s.d cada vez que se hace $$.desp = s.d.
+  // - Añadir niv a expre, y asignar $$.niv = s.n cada vez que se hace $$.desp = s.d.
+  // - En lugar de guardar desp, podemos guardar pos, que sería el resultado de crArgPos(s.n, s.d).
+  //   **Esto es lo más parecido a lo que tenemos en teoría.**
   struct expre {
     int desp;
     int tipo;
