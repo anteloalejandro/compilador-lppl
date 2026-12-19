@@ -223,6 +223,7 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
         // TODO: No se, igual faltan cosas.
         // También hace falta acabar declaVarLocal, ya que bloque depende de él.
+        $$.ret = $5.desp
         $$.ret = creaVarTemp(); // desplazamiento de la variable de retorno
         $$.tipo = $5.tipo;
       }
@@ -235,12 +236,10 @@ declaFunc: tipoSimp IDEN_
 	       		dvar = 0;
 	       		desp_param = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
 	       		cargaContexto(niv);
-
-            emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
 	 	     } 
 		     PARA_ paramForm PARC_ 
 		     {
-		       if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
+		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $5)) {
 		       	 yyerrorf("Identificador de función <%s> repetido", $2);
 		       } else if (strcmp($2, "main") == 0) {
 		         // Completa dirección de main
@@ -485,7 +484,7 @@ expre: expreLogic { $$ = $1; }
        $$.desp = creaVarTemp(); // TODO: Aquí no se qué va
 
        // Emitir asignación de a posición de vector
-       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $6.desp));
      }
      ;
 
