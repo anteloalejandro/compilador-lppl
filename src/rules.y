@@ -7,8 +7,6 @@
 
   int dvar_copy;
   int desp_param;
-
-  int dir_main;
 %}
 
 %union {
@@ -101,12 +99,17 @@ programa:
           niv = 0; // nivel global
           dvar = 0;
           si = 0;
-          // crea etiqueta por rellenar en este punto
-          // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
-          dir_main = creaLans(si);
-          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
           cargaContexto(niv);
-        }
+
+          // crea etiqueta por rellenar en este punto
+          $<dir>$ = creaLans(si);
+          emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
+          }
+          { 
+          // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
+          $<dir>$ = creaLans(si);
+          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+          }
         listDecla
         {
           if (verTdS) mostrarTdS();
@@ -114,7 +117,10 @@ programa:
           SIMB s = obtTdS("main");
           if (s.t == T_ERROR) {
             yyerror("NO HAY UNA FUNCIÓN `main`");
+          } else {
+            completaLans($<dir>2, crArgEtq(s.d));
           }
+          completaLans($<dir>1, crArgEnt(dvar));
         }
         ;
 
@@ -223,8 +229,7 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
         // TODO: No se, igual faltan cosas.
         // También hace falta acabar declaVarLocal, ya que bloque depende de él.
-        $$.ret = $5.desp
-        $$.ret = creaVarTemp(); // desplazamiento de la variable de retorno
+        $$.ret = $5.desp;
         $$.tipo = $5.tipo;
       }
       ;
@@ -241,9 +246,6 @@ declaFunc: tipoSimp IDEN_
 		     {
 		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $5)) {
 		       	 yyerrorf("Identificador de función <%s> repetido", $2);
-		       } else if (strcmp($2, "main") == 0) {
-		         // Completa dirección de main
-             completaLans(dir_main, SIGINST);
 		       }
 
            // guarda en la pila el FP del llamador (función)
@@ -481,7 +483,7 @@ expre: expreLogic { $$ = $1; }
 
        // en C, las asignaciones devuelven el valor que asignan
        $$.tipo = $6.tipo;
-       $$.desp = creaVarTemp(); // TODO: Aquí no se qué va
+       $$.desp = $6.desp;
 
        // Emitir asignación de a posición de vector
        emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $6.desp));
