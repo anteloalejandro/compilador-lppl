@@ -31,16 +31,6 @@
     int tipo;
   } bloque;
 
-  // TODO: Hay producciones en las que asignamos
-  // el desp de una variable, pero se pierde su nivel,
-  // que es imprescindible para diferenciar si es un desp
-  // global o local a la función actual. Tenemos 3 opciones:
-  // - En lugar de asignar $$.desp = s.d, asignar a creaVarTemp y usar emite para cargar el valor.
-  // - Añadir niv a expre, y asignar $$.niv = s.n cada vez que se hace $$.desp = s.d.
-  // - En lugar de guardar desp, podemos guardar pos, que sería el resultado de crArgPos(s.n, s.d).
-  //   **Esto es lo más parecido a lo que tenemos en teoría.**
-  // El mismo cambio se tendría que hacer en todo lo que acepte `desp` a secas (por ejemplo, declaVar o listParamForm).
-  // `constante` es una excepción porque su nivel siempre se puede saber con `niv`.
   struct expre {
     TIPO_ARG pos;
     int tipo;
@@ -111,12 +101,12 @@ programa:
           // crea etiqueta por rellenar en este punto
           $<dir>$ = creaLans(si);
           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
-          }
-          { 
+        }
+        { 
           // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
           $<dir>$ = creaLans(si);
           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-          }
+        }
         listDecla
         {
           if (verTdS) mostrarTdS();
@@ -237,8 +227,6 @@ paramForm: { $$ = insTdD(-1, T_VACIO); }
 
 bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
-        // TODO: No se, igual faltan cosas.
-        // También hace falta acabar declaVarLocal, ya que bloque depende de él.
         $$.ret = $5.pos;
         $$.tipo = $5.tipo;
       }
@@ -296,7 +284,7 @@ declaFunc: tipoSimp IDEN_
              inf.tsp +          // *talla* del segmento de parámetros
              TALLA_TIPO_SIMPLE  // talla del valor de retorno
            );
-           // asigna el valor de la última variable temporal creada en bloque
+           // Asigna el valor de retorno al bloque reservado para él.
            emite(EASIG, $8.ret, SIN_ARG, crArgPos(niv, desp_retorno));
 
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
@@ -310,7 +298,7 @@ declaFunc: tipoSimp IDEN_
              emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
            }
 
-		   // Mostrar información, descargar contexto y recuperar niv y dvar.
+		       // Mostrar información, descargar contexto y recuperar niv y dvar.
 		       if (verTdS) mostrarTdS();
 		       descargaContexto(niv);
 		       niv = 0;
@@ -708,14 +696,16 @@ expreSufi: const { $$ = (struct expre) {.pos = crArgPos(niv, $1.desp), .tipo = $
          }
          | IDEN_
          {
-           // Inicializa valor de retorno: Crea variable temporal y reserva espacio
-           $<desp>$ = creaVarTemp();
+           // Inicializa valor de retorno: Crea variable temporal y reserva espacio.
+           $<pos>$ = crArgPos(niv, creaVarTemp());
            // el valor de retorno siempre es un tipo simple
            emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
          }
          PARA_ paramAct PARC_
 		     {
-		       $$.pos = crArgPos(niv, $<desp>2);
+           // añade ya el valor semántico heredado, lo usamos al final del bloque
+		       $$.pos = $<pos>2; 
+
            SIMB s = obtTdS($1);
            INF inf = obtTdD(s.ref);
 
