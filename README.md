@@ -254,3 +254,15 @@ int main() {...etc}
 ```
 
 Tal y como está planteada la cosa ahora mismo, el compilador le reservará un espacio, pero no guardará el valor asignado.
+
+**Obtener la dirección base de una función llamada**
+
+Durante el análisis semántico, los valores `niv` (o `n`) y `desp` (o `d`) de la TdS no los usamos para nada.
+
+Para la generación de código necesitamos una forma de obtener la dirección base de una función cualquiera, dado su nombre.
+
+Por tanto, y de forma excepcional, se ha decidido reemplazar el parámetro `desp` del `insTdS` en `declaFunc`, que antes recibía el valor de la variable global `dvar`, por el valor de la variable global `si` que indica la siguiente instrucción.
+
+Es decir, **sólo para las funciones**, `desp`/`d` no representa el desplazamiento, sinó su dirección base.
+
+*Este cambio asume que las librerías no usan el `desp` para nada. **Es posible que esta asunción sea incorrecta.***
