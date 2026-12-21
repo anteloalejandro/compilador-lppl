@@ -385,7 +385,7 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
 			comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
-			emite(ESCRIBE, SIN_ARG, SIN_ARG, crArgPos(niv, $3.desp));
+			emite(EWRITE, SIN_ARG, SIN_ARG, crArgPos(niv, $3.desp));
           }
           ;
 
