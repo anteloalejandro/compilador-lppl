@@ -515,7 +515,7 @@ expre: expreLogic { $$ = $1; }
        $$.desp = $6.desp;
 
        // Emitir asignación de a posición de vector
-       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $6.desp));
+       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
      }
      ;
 
