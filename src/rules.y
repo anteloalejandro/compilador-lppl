@@ -34,6 +34,8 @@
   // - Añadir niv a expre, y asignar $$.niv = s.n cada vez que se hace $$.desp = s.d.
   // - En lugar de guardar desp, podemos guardar pos, que sería el resultado de crArgPos(s.n, s.d).
   //   **Esto es lo más parecido a lo que tenemos en teoría.**
+  // El mismo cambio se tendría que hacer en todo lo que acepte `desp` a secas (por ejemplo, declaVar o listParamForm).
+  // `constante` es una excepción porque su nivel siempre se puede saber con `niv`.
   struct expre {
     int desp;
     int tipo;
@@ -155,16 +157,18 @@ tipoSimp: BOOL_ { $$ = T_LOGICO; }
 
 declaVar: tipoSimp IDEN_ PUNTCOMA_
         {
+          $$ = dvar; // el incremento ya se hace en el if, no llamamos a creaVarTemp
+
           if (insTdS($2, VARIABLE, $1, niv, dvar, REF_SIMPLE)) {
             dvar += TALLA_TIPO_SIMPLE;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
           }
-
-          $$ = creaVarTemp();
         }
         | tipoSimp IDEN_ ASIG_ const PUNTCOMA_
         {
+          $$ = dvar; // el incremento ya se hace en el if, no llamamos a creaVarTemp
+
           comprueba_tipo("declaVar", $1, $4.tipo);
 
           if (insTdS($2, VARIABLE, $1, niv, dvar, REF_SIMPLE)) {
@@ -173,12 +177,13 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
             yyerrorf("Identificador <%s> repetido", $2);
           }
 
-          $$ = creaVarTemp();
-
           emite(EASIG, crArgPos(niv, $4.desp), SIN_ARG, crArgPos(niv, $$));
         }
         | tipoSimp IDEN_ CORA_ CTE_ CORC_ PUNTCOMA_
         {
+          // dvar es, en este punto, la dirección base del array.
+          $$ = dvar; // el incremento ya se hace en el if, no llamamos a creaVarTemp
+
           int elems = $4;
           if (elems == 0) {
             yyerror("La talla del array debe ser superior a 0");
@@ -189,7 +194,6 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
           int ref = insTdA($1, elems);
 
           if (insTdS($2, VARIABLE, T_ARRAY, niv, dvar, ref)) {
-            $$ = dvar; // dvar es, en este punto, la dirección base del array.
             dvar += TALLA_TIPO_SIMPLE * elems;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
