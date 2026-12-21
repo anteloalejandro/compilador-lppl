@@ -619,13 +619,25 @@ expreMul: expreUna { $$ = $1; }
           $$.tipo = T_ENTERO;
           $$.pos = crArgPos(niv, creaVarTemp());
 
-          int op;
           switch ($2) {
-            case POR_: op = EMULT; break;
-            case DIV_: op = EDIVI; break;
-          }
+            case POR_:
+              emite(EMULT, $1.pos, $3.pos, $$.pos);
+              break;
+            case DIV_:
+              // Si el segundo operando es 0,
+              // asignamos 0 a res en lugar de dividir.
+              int div_0 = creaLans(si);
+              emite(EIGUAL, $3.pos, crArgEnt(0), RELLENO);
+              emite(EDIVI, $1.pos, $3.pos, $$.pos); // si no es 0, divide
 
-          emite(op, $1.pos, $3.pos, $$.pos);
+              int fin_div = creaLans(si);
+              emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+              completaLans(div_0, SIGINST);
+
+              emite(EASIG, crArgEnt(0), SIN_ARG, $$.pos); // si es 0, asigna 0
+              completaLans(fin_div, SIGINST);
+              break;
+          }
         }
         ;
 
