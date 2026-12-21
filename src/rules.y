@@ -9,6 +9,10 @@
   int desp_param;
 %}
 
+%code requires {
+  #include "libgci.h"
+}
+
 %union {
   int cte;
   int tipo;
