@@ -341,19 +341,19 @@ instSwitch: SWITCH_ IDEN_ LLAVA_
             $<dir>$ = creaLans(si);
             emite(EIGUAL, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
 
-            completaLans($<dir>4, crArgEtq(si));
+            completaLans($<dir>4, crArgEtq(si)); // completa salto en EMEN
           }
           Less
           {
             $<dir>$ = creaLans(si);
             emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-            completaLans($<dir>5, crArgEtq(si));
+            completaLans($<dir>5, crArgEtq(si)); // completa salto en EMAY
           }
           Equal
           {
             $<dir>$ = creaLans(si);
             emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-            completaLans($<dir>6, crArgEtq(si));
+            completaLans($<dir>6, crArgEtq(si)); // completa salto en EIGUAL
           }
           Greater LLAVC_
           {
