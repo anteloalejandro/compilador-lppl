@@ -210,6 +210,7 @@ int a = (true * 2) + 2 - 4;
 **TIPO_ARG**
 
 `valor` todo lo que necesita uno (ej: todo lo que usa `TIPO_ARG`) es el `si`. Se incrementa solo al hacer `completaLans` y `emite`.
+^^^^^^^^ (No entiendo esta línea pero me da miedo preguntar) 
 
 Se pueden crear valores `TIPO_ARG` usando las funciones de ayuda:
 - `crArgEtq(valor)`: Crea `TIPO_ARG` de tipo `ARG_ETIQUETA` (`E`) con `.valor = valor`. La macro `SIGINST` crea una etiqueta con el valor de `si`.
@@ -243,3 +244,13 @@ emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
 ...
 completaLans(dir_main, SIGINST);
 ```
+
+**Profezó tengo una duda**
+En la producción de programa, primero se coloca la instrucción (con lans) de reserva de memoria para las variables globales. Inmediatamente después se coloca la instrucción (de nuevo con lans) de GOTOS para ir a main. Ahora bien: ¿Qué hacemos si una variable global se inicializa en su declaración? Por ejemplo:
+
+```c
+int x = 2;
+int main() {...etc}
+```
+
+Tal y como está planteada la cosa ahora mismo, el compilador le reservará un espacio, pero no guardará el valor asignado.

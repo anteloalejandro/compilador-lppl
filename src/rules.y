@@ -296,7 +296,7 @@ declaFunc: tipoSimp IDEN_
              emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
            }
 
-           // Mostrar información, descargar contexto y recuperar niv y dvar.
+		   // Mostrar información, descargar contexto y recuperar niv y dvar.
 		       if (verTdS) mostrarTdS();
 		       descargaContexto(niv);
 		       niv = 0;
@@ -378,13 +378,14 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
               yyerrorf("Identificador <%s> no declarado", $3);
             } else if (s.t != T_ENTERO || s.ref != REF_SIMPLE) {
               yyerror("El identificador del read debe ser de tipo entero");
+            } else {
+              emite(EREAD, SIN_ARG, SIN_ARG, crArgPos(s.n, s.d));
             }
           }
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
-            if ($3.tipo != T_ENTERO) {
-              yyerror("La expresión del print debe ser de tipo entero");
-            }
+			comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
+			emite(ESCRIBE, SIN_ARG, SIN_ARG, crArgPos(niv, $3.desp));
           }
           ;
 
@@ -414,11 +415,35 @@ instSelec: IF_ PARA_ expre
          }
          ;
 
-instIter: FOR_ PARA_ expreOP PUNTCOMA_ expre PUNTCOMA_ expreOP PARC_ inst
+instIter: FOR_ PARA_ expreOP PUNTCOMA_
         {
-          if ($5.tipo != T_ERROR && $5.tipo != T_LOGICO){
-            yyerrorf("La expresión del 'for' debe ser lógica, pero es %s", string_tipo[$5.tipo]);
+          $<dir>$ = si; // $5: inicio condición
+        }
+        expre
+        {
+          if ($6.tipo != T_ERROR && $6.tipo != T_LOGICO) {
+            yyerrorf("La expresión del 'for' debe ser lógica, pero es %s", string_tipo[$6.tipo]);
           }
+          $<dir>$ = creaLans(si); // $7: si true -> cuerpo
+          emite(EIGUAL, crArgPos(niv, $6.desp), crArgEnt(1), RELLENO);
+        }
+        {
+          $<dir>$ = creaLans(si); // $8: si false -> fin
+          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+        }
+        PUNTCOMA_
+        {
+          $<dir>$ = si; // $10: inicio incremento
+        }
+        expreOP PARC_
+        {
+          emite(GOTOS, SIN_ARG, SIN_ARG, crArgEtq($<dir>5)); // volver a condición
+          completaLans($<dir>7, SIGINST);                    // cuerpo empieza aquí
+        }
+        inst
+        {
+          emite(GOTOS, SIN_ARG, SIN_ARG, crArgEtq($<dir>10)); // ir a incremento
+          completaLans($<dir>8, SIGINST);                     // fin del for
         }
         ;
 
