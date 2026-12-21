@@ -14,6 +14,7 @@
   int tipo;
   int dir;
   int desp;
+  TIPO_ARG pos;
 
   struct constante {
     int cte;
@@ -22,7 +23,7 @@
   } constante;
 
   struct bloque {
-    int ret;
+    TIPO_ARG ret;
     int tipo;
   } bloque;
 
@@ -37,7 +38,7 @@
   // El mismo cambio se tendría que hacer en todo lo que acepte `desp` a secas (por ejemplo, declaVar o listParamForm).
   // `constante` es una excepción porque su nivel siempre se puede saber con `niv`.
   struct expre {
-    int desp;
+    TIPO_ARG pos;
     int tipo;
   } expre;
 
@@ -233,7 +234,7 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
         // TODO: No se, igual faltan cosas.
         // También hace falta acabar declaVarLocal, ya que bloque depende de él.
-        $$.ret = $5.desp;
+        $$.ret = $5.pos;
         $$.tipo = $5.tipo;
       }
       ;
@@ -287,7 +288,7 @@ declaFunc: tipoSimp IDEN_
              TALLA_TIPO_SIMPLE  // talla del valor de retorno
            );
            // asigna el valor de la última variable temporal creada en bloque
-           emite(EASIG, crArgPos(niv, $8.ret), SIN_ARG, crArgPos(niv, desp_retorno));
+           emite(EASIG, $8.ret, SIN_ARG, crArgPos(niv, desp_retorno));
 
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
            // Recupera el FP anterior (liberar pila)
@@ -389,7 +390,7 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
 			      comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
-			      emite(EWRITE, crArgPos(niv, $3.desp), SIN_ARG, SIN_ARG);
+			      emite(EWRITE, $3.pos, SIN_ARG, SIN_ARG);
           }
           ;
 
@@ -400,7 +401,7 @@ instSelec: IF_ PARA_ expre
            }
 
            int etq_else = creaLans(si);
-           emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), RELLENO); // relleno es eq_else
+           emite(EIGUAL, $3.pos, crArgEnt(0), RELLENO); // relleno es eq_else
            $<dir>$ = etq_else;
          }
          PARC_ inst ELSE_
@@ -429,7 +430,7 @@ instIter: FOR_ PARA_ expreOP PUNTCOMA_
             yyerrorf("La expresión del 'for' debe ser lógica, pero es %s", string_tipo[$6.tipo]);
           }
           $<dir>$ = creaLans(si); // $7: si true -> cuerpo
-          emite(EIGUAL, crArgPos(niv, $6.desp), crArgEnt(1), RELLENO);
+          emite(EIGUAL, $6.pos, crArgEnt(1), RELLENO);
         }
         {
           $<dir>$ = creaLans(si); // $8: si false -> fin
@@ -451,7 +452,7 @@ instIter: FOR_ PARA_ expreOP PUNTCOMA_
         }
         ;
 
-expreOP:  {$$ = (struct expre) { .desp = 0, .tipo = T_VACIO };}
+expreOP:  {$$ = (struct expre) { .pos = SIN_ARG, .tipo = T_VACIO };}
        | expre {
           if ($1.tipo != T_ERROR && $1.tipo != T_ENTERO && $1.tipo != T_LOGICO){
             yyerrorf("La 'expreOP' del for debe ser de tipo simple, pero es %s", string_tipo[$1.tipo]);
@@ -460,7 +461,7 @@ expreOP:  {$$ = (struct expre) { .desp = 0, .tipo = T_VACIO };}
             $$.tipo = $1.tipo;
           }
 
-          $$.desp = $1.desp;
+          $$.pos = $1.pos;
        }
        ;
 
@@ -474,11 +475,10 @@ expre: expreLogic { $$ = $1; }
          comprueba_tipo("expre", s.t, $3.tipo);
        }
 
+       $$.pos = crArgPos(s.n, s.d);
        $$.tipo = s.t;
-       $$.desp = s.d; // no hace falta var nueva
-       $$.niv = s.n;
        // Asigna el valor que contiene expr
-       emite(EASIG, crArgPos(niv, $3.desp), SIN_ARG, crArgPos(niv, $$.desp));
+       emite(EASIG, $3.pos, SIN_ARG, $$.pos);
      }
      | IDEN_ CORA_ expre CORC_ ASIG_ expre
      {
@@ -512,10 +512,10 @@ expre: expreLogic { $$ = $1; }
 
        // en C, las asignaciones devuelven el valor que asignan
        $$.tipo = $6.tipo;
-       $$.desp = $6.desp;
+       $$.pos = $6.pos;
 
        // Emitir asignación de a posición de vector
-       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+       emite(EVA, crArgPos(s.n, s.d), $3.pos, $$.pos);
      }
      ;
 
@@ -526,18 +526,18 @@ expreLogic: expreIgual { $$ = $1; }
             comprueba_tipo_r("expreLogic", T_LOGICO, $3.tipo);
 
             $$.tipo = T_LOGICO;
-            $$.desp = creaVarTemp();
+            $$.pos = crArgPos(niv, creaVarTemp());
 
             switch ($2) {
               case AND_:
                 // implementamos el AND como multiplicación de valores incluidos en {0,1}
-                emite(EMULT, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                emite(EMULT, $1.pos, $3.pos, $$.pos);
                 break;
               case OR_:
                 // implementamos el OR como suma de valores incluidos en {0,1}...
-                emite(ESUM, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+                emite(ESUM, $1.pos, $3.pos, $$.pos);
                 // ... y lo acotamos de nuevo a {0,1}
-                emite_asigna_bool(EMAYEQ, crArgPos(niv, $$.desp), crArgEnt(1), crArgPos(niv, $$.desp));
+                emite_asigna_bool(EMAYEQ, $$.pos, crArgEnt(1), $$.pos);
                 break;
             }
           }
@@ -559,7 +559,7 @@ expreIgual: expreRel { $$ = $1; }
             }
 
             $$.tipo = T_LOGICO;
-            $$.desp = creaVarTemp();
+            $$.pos = crArgPos(niv, creaVarTemp());
 
             int op;
             switch ($2) {
@@ -567,7 +567,7 @@ expreIgual: expreRel { $$ = $1; }
               case DESIGUAL_: op = EDIST; break;
             }
 
-            emite_asigna_bool(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+            emite_asigna_bool(op, $1.pos, $3.pos, $$.pos);
           }
           ;
 
@@ -580,7 +580,7 @@ expreRel: expreAd { $$ = $1; }
           comprueba_tipo_r("expreRel", T_ENTERO, $3.tipo);
 
           $$.tipo = T_LOGICO;
-          $$.desp = creaVarTemp();
+          $$.pos = crArgPos(niv, creaVarTemp());
 
           int op;
           switch ($2) {
@@ -590,7 +590,7 @@ expreRel: expreAd { $$ = $1; }
             case MENORIGUAL_: op = EMENEQ; break;
           }
 
-          emite_asigna_bool(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+          emite_asigna_bool(op, $1.pos, $3.pos, $$.pos);
         }
         ;
 
@@ -601,7 +601,7 @@ expreAd: expreMul { $$ = $1; }
          comprueba_tipo_r("expreAd", T_ENTERO, $3.tipo);
 
          $$.tipo = T_ENTERO;
-         $$.desp = creaVarTemp();
+         $$.pos = crArgPos(niv, creaVarTemp());
 
          int op;
          switch($2) {
@@ -609,7 +609,7 @@ expreAd: expreMul { $$ = $1; }
            case MENOS_: op = EDIF; break;
          }
 
-         emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+         emite(op, $1.pos, $3.pos, $$.pos);
        }
        ;
 
@@ -620,7 +620,7 @@ expreMul: expreUna { $$ = $1; }
           comprueba_tipo_r("expreMul", T_ENTERO, $3.tipo);
 
           $$.tipo = T_ENTERO;
-          $$.desp = creaVarTemp();
+          $$.pos = crArgPos(niv, creaVarTemp());
 
           int op;
           switch ($2) {
@@ -628,7 +628,7 @@ expreMul: expreUna { $$ = $1; }
             case DIV_: op = EDIVI; break;
           }
 
-          emite(op, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+          emite(op, $1.pos, $3.pos, $$.pos);
         }
         ;
 
@@ -644,26 +644,26 @@ expreUna: expreSufi { $$ = $1; }
           switch ($1) {
             case MAS_:
               // en este caso no hay que hacer nada, +x == x
-              $$.desp = $2.desp; 
+              $$.pos = $2.pos; 
               break;
             case MENOS_:
               // cambio de signo
-              $$.desp = creaVarTemp();
-              emite(ESIG, crArgPos(niv, $2.desp), SIN_ARG, crArgPos(niv, $$.desp));
+              $$.pos = crArgPos(niv, creaVarTemp());
+              emite(ESIG, $2.pos, SIN_ARG, $$.pos);
               break;
             case NOT_:
               // Cambia el 1 a 0 y el 0 a 1.
-              $$.desp = creaVarTemp();
+              $$.pos = crArgPos(niv, creaVarTemp());
               // Usamos la resta 1 - x.
               // - Si x == 0 → 1
               // - Si x == 1 → 0
               // Si por algún motivo el número no es 0 o 1, no irá bien.
-              emite(EDIF, crArgEnt(1), crArgPos(niv, $2.desp), crArgPos(niv, $$.desp));
+              emite(EDIF, crArgEnt(1), $2.pos, $$.pos);
           }
         }
         ;
 
-expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
+expreSufi: const { $$ = (struct expre) {.pos = crArgPos(niv, $1.desp), .tipo = $1.tipo}; }
          | PARA_ expre PARC_ { $$ = $2; }
          | IDEN_
          {
@@ -672,9 +672,8 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
              yyerrorf("<%s> no ha sido declarado", $1);
            }
 
-           $$.desp = s.d;
+           $$.pos = crArgPos(s.n, s.d);
            $$.tipo = s.t;
-           $$.niv = s.n; // TODO:Hace falta guardar el nivel para casos como este
          }
          | IDEN_ CORA_ expre CORC_
          {
@@ -695,8 +694,8 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
            }
 
            // Sacar valor del vector
-           $$.desp = creaVarTemp();
-           emite(EAV, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
+           $$.pos = crArgPos(niv, creaVarTemp());
+           emite(EAV, crArgPos(s.n, s.d), $3.pos, $$.pos);
          }
          | IDEN_
          {
@@ -707,7 +706,7 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
          }
          PARA_ paramAct PARC_
 		     {
-		       $$.desp = $<desp>2;
+		       $$.pos = crArgPos(niv, $<desp>2);
            SIMB s = obtTdS($1);
            INF inf = obtTdD(s.ref);
 
@@ -744,19 +743,19 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
            emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
 
            // Desapilar y asignar el valor de retorno
-           emite(EPOP, crArgPos(niv, $$.desp), SIN_ARG, SIN_ARG);
+           emite(EPOP, $$.pos, SIN_ARG, SIN_ARG);
          }
          ;
 
 listParamAct: expre
             {
               $$ = insTdD(-1, $1.tipo);
-              emite(EPUSH, crArgPos(niv, $1.desp), SIN_ARG, SIN_ARG);
+              emite(EPUSH, $1.pos, SIN_ARG, SIN_ARG);
             }
             | expre COMA_ listParamAct
             {
               $$ = insTdD($3, $1.tipo);
-              emite(EPUSH, crArgPos(niv, $1.desp), SIN_ARG, SIN_ARG);
+              emite(EPUSH, $1.pos, SIN_ARG, SIN_ARG);
             }
             ;
 
