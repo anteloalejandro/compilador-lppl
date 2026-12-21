@@ -4,9 +4,6 @@
   #include "libtds.h"
   #include "libgci.h"
   #include <string.h>
-
-  int dvar_copy;
-  int desp_param;
 %}
 
 %union {
@@ -21,19 +18,16 @@
     int tipo;
   } constante;
 
+  struct var {
+    int desp;
+    int tipo;
+  } var;
+
   struct bloque {
     int ret;
     int tipo;
   } bloque;
 
-  // TODO: Hay producciones en las que asignamos
-  // el desp de una variable, pero se pierde su nivel,
-  // que es imprescindible para diferenciar si es un desp
-  // global o local a la función actual. Tenemos 3 opciones:
-  // - En lugar de asignar $$.desp = s.d, asignar a creaVarTemp y usar emite para cargar el valor.
-  // - Añadir niv a expre, y asignar $$.niv = s.n cada vez que se hace $$.desp = s.d.
-  // - En lugar de guardar desp, podemos guardar pos, que sería el resultado de crArgPos(s.n, s.d).
-  //   **Esto es lo más parecido a lo que tenemos en teoría.**
   struct expre {
     int desp;
     int tipo;
@@ -87,8 +81,7 @@
 %type <token> opUna opMul opAd opRel opIgual opLogic
 %type <tipo> paramAct listParamAct
 
-
-%type <tipo> paramForm listParamForm
+%type <var> paramForm listParamForm
 %type <bloque> bloque
 
 %type <desp> declaVar declaVarLocal
@@ -101,15 +94,15 @@ programa:
           si = 0;
           cargaContexto(niv);
 
-          // crea etiqueta por rellenar en este punto
+          // Reserva de espacio para las variables globales
           $<dir>$ = creaLans(si);
           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
-          }
-          { 
-          // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
+        }
+        {
+          // Salto al comienzo de la función "main"
           $<dir>$ = creaLans(si);
           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-          }
+        }
         listDecla
         {
           if (verTdS) mostrarTdS();
@@ -157,42 +150,42 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
         {
           if (insTdS($2, VARIABLE, $1, niv, dvar, REF_SIMPLE)) {
             dvar += TALLA_TIPO_SIMPLE;
+            $$ = TALLA_TIPO_SIMPLE;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
+            $$ = 0;
           }
-
-          $$ = creaVarTemp();
         }
         | tipoSimp IDEN_ ASIG_ const PUNTCOMA_
         {
           comprueba_tipo("declaVar", $1, $4.tipo);
 
           if (insTdS($2, VARIABLE, $1, niv, dvar, REF_SIMPLE)) {
+            emite(EASIG, crArgPos(niv, $4.desp), SIN_ARG, crArgPos(niv, dvar));
             dvar += TALLA_TIPO_SIMPLE;
+            $$ = TALLA_TIPO_SIMPLE;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
+            $$ = 0;
           }
-
-          $$ = creaVarTemp();
-
-          emite(EASIG, crArgPos(niv, $4.desp), SIN_ARG, crArgPos(niv, $$));
         }
         | tipoSimp IDEN_ CORA_ CTE_ CORC_ PUNTCOMA_
         {
           int elems = $4;
-          if (elems == 0) {
+          if (elems <= 0) {
             yyerror("La talla del array debe ser superior a 0");
             elems = 0;
           }
 
-          // reserva espacio para los elementos dado su tipo.
           int ref = insTdA($1, elems);
 
           if (insTdS($2, VARIABLE, T_ARRAY, niv, dvar, ref)) {
-            $$ = dvar; // dvar es, en este punto, la dirección base del array.
-            dvar += TALLA_TIPO_SIMPLE * elems;
+            int talla = TALLA_TIPO_SIMPLE * elems;
+            dvar += talla;
+            $$ = talla;
           } else {
             yyerrorf("Identificador <%s> repetido", $2);
+            $$ = 0;
           }
         }
         ;
@@ -202,106 +195,98 @@ declaVarLocal: { $$ = 0; }
              ;
 
 listParamForm: tipoSimp IDEN_ 
-			 { 
-			   $$ = insTdD(-1, $1);
-         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-           desp_param -= TALLA_TIPO_SIMPLE;
-         } else {
-           yyerrorf("Identificador de parámetro <%s> repetido", $2);
-         }
-       }
-       | tipoSimp IDEN_ COMA_ listParamForm
-       {
-         $$ = insTdD($4, $1);
-         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-           desp_param -= TALLA_TIPO_SIMPLE;
-         } else {
-           yyerrorf("Identificador de parámetro <%s> repetido", $2);
-         }
-       }
-       ;
+             { 
+               $$.tipo = insTdD(-1, $1);
+               int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
+               if (insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+                 $$.desp = desp - TALLA_TIPO_SIMPLE;
+               } else {
+                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
+                 $$.desp = desp;
+               }
+             }
+             | tipoSimp IDEN_ COMA_ listParamForm
+             {
+               $$.tipo = insTdD($4.tipo, $1);
+               int desp = $4.desp;
+               if (insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+                 $$.desp = desp - TALLA_TIPO_SIMPLE;
+               } else {
+                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
+                 $$.desp = desp;
+               }
+             }
+             ;
 
-paramForm: { $$ = insTdD(-1, T_VACIO); }
+paramForm: {
+             $$.tipo = insTdD(-1, T_VACIO);
+             $$.desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
+           }
          | listParamForm { $$ = $1; } 
          ;
 
 bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       {
-        // TODO: No se, igual faltan cosas.
-        // También hace falta acabar declaVarLocal, ya que bloque depende de él.
         $$.ret = $5.desp;
         $$.tipo = $5.tipo;
       }
       ;
 
 declaFunc: tipoSimp IDEN_ 
-		     {
-	       		niv = 1; // nivel local de la función
-	       		dvar_copy = dvar;
-	       		dvar = 0;
-	       		desp_param = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
-	       		cargaContexto(niv);
-	 	     } 
-		     PARA_ paramForm PARC_ 
-		     {
-		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $5)) {
-		       	 yyerrorf("Identificador de función <%s> repetido", $2);
-		       }
+         {
+           niv = 1; // nivel local de la función
+           $<desp>$ = dvar;
+           dvar = 0;
+           cargaContexto(niv);
+         } 
+         PARA_ paramForm PARC_ 
+         {
+           if (!insTdS($2, FUNCION, $1, niv - 1, si, $5.tipo)) {
+             yyerrorf("Identificador de función <%s> repetido", $2);
+           }
 
-           // guarda en la pila el FP del llamador (función)
+           // Guardar FP del llamador y actualizar FP
            emite(PUSHFP, SIN_ARG, SIN_ARG, SIN_ARG);
-           // actualiza el FP
-           emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG); // FP = TOP
+           emite(FPTOP, SIN_ARG, SIN_ARG, SIN_ARG);
 
-           // reserva espacio para el área de datos. se rellena con `dvar`, no con `si`
-           $<dir>$ = creaLans(si); // area_datos = creaLans
+           // Reserva de espacio para el área de datos local y temporales
+           $<dir>$ = creaLans(si);
            emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
+         }
+         bloque 
+         {
+           INF inf = obtTdD(-1); // información de la función actual
+           if (inf.tipo != T_ERROR && $8.tipo != T_ERROR && inf.tipo != $8.tipo) {
+             yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
+           }
 
-		     }
-		     bloque 
-		     {
-		       INF inf = obtTdD(-1); // información de la función actual
-		       if (inf.tipo != T_ERROR && $8.tipo != T_ERROR && inf.tipo != $8.tipo) {
-		         yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
-		       }
+           // Completar reserva de espacio para variables locales y temporales
+           completaLans($<dir>7, crArgEnt(dvar));
 
-           // CLEANUP AL ACABAR LA FUNCIÓN
-           
-           // Indica cuanto espacio debemos reservar para los datos.
-           // DESP viene de dvar, que se ha ido actualizando en bloque.
-           // Esto hay que hacerlo antes de recuperar dvar, lógicamente.
-           completaLans($<dir>7, DESP);
-
-           // Guardar valor de retorno.
-           // Hay que prestar atención a la arquitectura de la máquina virtual mvm:
-           // - El FP apunta al *final* de los enlaces de control
-           // - Justo debajo de los enlaces de control, está el segmento de parámetros
-           // - Debajo del segmento de parámetros, está la dirección de retorno
+           // Guardar valor de retorno
            int desp_retorno = -(
-             TALLA_SEGENLACES + // segmento de enlaces de control
-             inf.tsp +          // *talla* del segmento de parámetros
-             TALLA_TIPO_SIMPLE  // talla del valor de retorno
+             TALLA_SEGENLACES +
+             inf.tsp +
+             TALLA_TIPO_SIMPLE
            );
-           // asigna el valor de la última variable temporal creada en bloque
            emite(EASIG, crArgPos(niv, $8.ret), SIN_ARG, crArgPos(niv, desp_retorno));
 
-           emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
-           // Recupera el FP anterior (liberar pila)
+           // Liberar segmento local y restaurar FP
+           emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG);
            emite(FPPOP, SIN_ARG, SIN_ARG, SIN_ARG); 
 
-           // Emitir FIN si es "main" y RETURN en caso contrario
+           // Emitir FIN si es "main" y RET en caso contrario
            if (strcmp($2, "main") == 0) {
              emite(FIN, SIN_ARG, SIN_ARG, SIN_ARG);
            } else {
              emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
            }
 
-		   // Mostrar información, descargar contexto y recuperar niv y dvar.
-		       if (verTdS) mostrarTdS();
-		       descargaContexto(niv);
-		       niv = 0;
-		       dvar = dvar_copy;
-		     }
+           if (verTdS) mostrarTdS();
+           descargaContexto(niv);
+           niv = 0;
+           dvar = $<desp>3;
+         }
          ;
 
 listInst:
@@ -330,12 +315,12 @@ instSwitch: SWITCH_ IDEN_ LLAVA_
           {
             SIMB s = obtTdS($2);
             $<dir>$ = creaLans(si);
-            emite(EMAY, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
+            emite(EIGUAL, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
           }
           {
             SIMB s = obtTdS($2);
             $<dir>$ = creaLans(si);
-            emite(EIGUAL, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
+            emite(EMAY, crArgPos(s.n, s.d), crArgEnt(0), RELLENO);
 
             completaLans($<dir>4, crArgEtq(si));
           }
@@ -379,31 +364,31 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
             } else if (s.t != T_ENTERO || s.ref != REF_SIMPLE) {
               yyerror("El identificador del read debe ser de tipo entero");
             } else {
-              emite(EREAD, SIN_ARG, SIN_ARG, crArgPos(s.n, s.d));
+              emite(EREAD, crArgPos(s.n, s.d), SIN_ARG, SIN_ARG);
             }
           }
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
-			comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
-			emite(EWRITE, SIN_ARG, SIN_ARG, crArgPos(niv, $3.desp));
+            comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
+            emite(EWRITE, crArgPos(niv, $3.desp), SIN_ARG, SIN_ARG);
           }
           ;
 
 instSelec: IF_ PARA_ expre
          {
-           if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO){
+           if ($3.tipo != T_ERROR && $3.tipo != T_LOGICO) {
              yyerror("La expresión del 'if' debe ser lógica");
            }
 
            int etq_else = creaLans(si);
-           emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), RELLENO); // relleno es eq_else
+           emite(EIGUAL, crArgPos(niv, $3.desp), crArgEnt(0), RELLENO);
            $<dir>$ = etq_else;
          }
          PARC_ inst ELSE_
          {
            int etq_else = $<dir>4;
            int etq_fin = creaLans(si);
-           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO); // relleno es etq_fin
+           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
 
            completaLans(etq_else, SIGINST);
            $<dir>$ = etq_fin;
@@ -447,9 +432,9 @@ instIter: FOR_ PARA_ expreOP PUNTCOMA_
         }
         ;
 
-expreOP:  {$$ = (struct expre) { .desp = 0, .tipo = T_VACIO };}
+expreOP:  { $$ = (struct expre) { .desp = 0, .tipo = T_VACIO }; }
        | expre {
-          if ($1.tipo != T_ERROR && $1.tipo != T_ENTERO && $1.tipo != T_LOGICO){
+          if ($1.tipo != T_ERROR && $1.tipo != T_ENTERO && $1.tipo != T_LOGICO) {
             yyerrorf("La 'expreOP' del for debe ser de tipo simple, pero es %s", string_tipo[$1.tipo]);
             $$.tipo = T_ERROR;
           } else {
@@ -468,21 +453,21 @@ expre: expreLogic { $$ = $1; }
          yyerrorf("Identificador <%s> no declarado", $1);
        } else {
          comprueba_tipo("expre", s.t, $3.tipo);
+         emite(EASIG, crArgPos(niv, $3.desp), SIN_ARG, crArgPos(s.n, s.d));
        }
 
        $$.tipo = s.t;
-       $$.desp = s.d; // no hace falta var nueva
-       $$.niv = s.n;
-       // Asigna el valor que contiene expr
-       emite(EASIG, crArgPos(niv, $3.desp), SIN_ARG, crArgPos(niv, $$.desp));
+       $$.desp = $3.desp;
      }
      | IDEN_ CORA_ expre CORC_ ASIG_ expre
      {
        SIMB s = obtTdS($1);
        if (s.t == T_ERROR) {
          yyerrorf("Identificador <%s> no declarado", $1);
+         $$.tipo = T_ERROR;
        } else if (s.t != T_ARRAY) {
          yyerrorf("<%s> no es de tipo T_ARRAY", $1);
+         $$.tipo = T_ERROR;
        } else {
          if ($3.tipo != T_ENTERO) {
            yyerrorf("El subíndice de <%s> debe ser un entero", $1);
@@ -496,22 +481,11 @@ expre: expreLogic { $$ = $1; }
              string_tipo[$6.tipo]
            );
          }
+         $$.tipo = $6.tipo;
+         emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $6.desp));
        }
 
-       // NOTA: No sabemos el valor de expre en este punto,
-       // porque puede ser un `const` (sabemos su valor)
-       // o otra cosa (no sabemos su valor).
-       // DIM d = obtTdA(s.ref);
-       // if ($3 == 0 || $3 >= d.nelem) {
-       //   yyerror("El subíndice de %s es %d, debe estar en el rango (0..%d)", $1, $3, d.nelem);
-       // }
-
-       // en C, las asignaciones devuelven el valor que asignan
-       $$.tipo = $6.tipo;
        $$.desp = $6.desp;
-
-       // Emitir asignación de a posición de vector
-       emite(EVA, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $6.desp));
      }
      ;
 
@@ -526,13 +500,10 @@ expreLogic: expreIgual { $$ = $1; }
 
             switch ($2) {
               case AND_:
-                // implementamos el AND como multiplicación de valores incluidos en {0,1}
                 emite(EMULT, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
                 break;
               case OR_:
-                // implementamos el OR como suma de valores incluidos en {0,1}...
                 emite(ESUM, crArgPos(niv, $1.desp), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
-                // ... y lo acotamos de nuevo a {0,1}
                 emite_asigna_bool(EMAYEQ, crArgPos(niv, $$.desp), crArgEnt(1), crArgPos(niv, $$.desp));
                 break;
             }
@@ -542,12 +513,7 @@ expreLogic: expreIgual { $$ = $1; }
 expreIgual: expreRel { $$ = $1; }
           | expreIgual opIgual expreRel
           {
-            // expreIgual puede ser tipo entero si viene de expreRel,
-            // o tipo lógico por por expreRel o la segunda producción.
             comprueba_tipo_simple_l("exprIgual", $1.tipo);
-
-            // expreRel puede ser tipo entero si viene de expreAd,
-            // o tipo lógico por la segunda producción.
             comprueba_tipo_simple_r("exprIgual", $3.tipo);
 
             if ($1.tipo != $3.tipo) {
@@ -570,8 +536,6 @@ expreIgual: expreRel { $$ = $1; }
 expreRel: expreAd { $$ = $1; }
         | expreRel opRel expreAd
         {
-          // NOTA: Si consideramos que se pueden comparar
-          // dos bool también, habría que cambiar esto.
           comprueba_tipo_l("expreRel", T_ENTERO, $1.tipo);
           comprueba_tipo_r("expreRel", T_ENTERO, $3.tipo);
 
@@ -632,29 +596,21 @@ expreUna: expreSufi { $$ = $1; }
         | opUna expreUna
         {
           int t_op = $1 == NOT_ ? T_LOGICO : T_ENTERO;
-          // expreUna puede ser ENTERO (+/- expreUna)
-          // o LOGICO (! expreUna)
           comprueba_tipo("expreUna", t_op, $2.tipo);
           $$.tipo = t_op;
 
           switch ($1) {
             case MAS_:
-              // en este caso no hay que hacer nada, +x == x
               $$.desp = $2.desp; 
               break;
             case MENOS_:
-              // cambio de signo
               $$.desp = creaVarTemp();
               emite(ESIG, crArgPos(niv, $2.desp), SIN_ARG, crArgPos(niv, $$.desp));
               break;
             case NOT_:
-              // Cambia el 1 a 0 y el 0 a 1.
               $$.desp = creaVarTemp();
-              // Usamos la resta 1 - x.
-              // - Si x == 0 → 1
-              // - Si x == 1 → 0
-              // Si por algún motivo el número no es 0 o 1, no irá bien.
               emite(EDIF, crArgEnt(1), crArgPos(niv, $2.desp), crArgPos(niv, $$.desp));
+              break;
           }
         }
         ;
@@ -666,11 +622,15 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
            SIMB s = obtTdS($1);
            if (s.t == T_ERROR) {
              yyerrorf("<%s> no ha sido declarado", $1);
+             $$.desp = 0;
+           } else if (s.n == niv) {
+             $$.desp = s.d;
+           } else {
+             $$.desp = creaVarTemp();
+             emite(EASIG, crArgPos(s.n, s.d), SIN_ARG, crArgPos(niv, $$.desp));
            }
 
-           $$.desp = s.d;
            $$.tipo = s.t;
-           $$.niv = s.n; // TODO:Hace falta guardar el nivel para casos como este
          }
          | IDEN_ CORA_ expre CORC_
          {
@@ -683,27 +643,25 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
              yyerrorf("<%s> debería ser un T_ARRAY, pero es un %s", $1, string_tipo[s.t]);
              $$.tipo = T_ERROR;
            } else {
-            DIM d = obtTdA(s.ref);
-            if ($3.tipo != T_ENTERO) {
-              yyerror("El subíndice debe ser T_ENTERO");
-            }
-            $$.tipo = d.telem;
+             DIM d = obtTdA(s.ref);
+             if ($3.tipo != T_ENTERO) {
+               yyerror("El subíndice debe ser T_ENTERO");
+             }
+             $$.tipo = d.telem;
            }
 
-           // Sacar valor del vector
            $$.desp = creaVarTemp();
            emite(EAV, crArgPos(s.n, s.d), crArgPos(niv, $3.desp), crArgPos(niv, $$.desp));
          }
          | IDEN_
          {
-           // Inicializa valor de retorno: Crea variable temporal y reserva espacio
+           // Reservar espacio para el valor de retorno
            $<desp>$ = creaVarTemp();
-           // el valor de retorno siempre es un tipo simple
            emite(INCTOP, SIN_ARG, SIN_ARG, crArgEnt(TALLA_TIPO_SIMPLE));
          }
          PARA_ paramAct PARC_
-		     {
-		       $$.desp = $<desp>2;
+         {
+           $$.desp = $<desp>2;
            SIMB s = obtTdS($1);
            INF inf = obtTdD(s.ref);
 
@@ -711,11 +669,6 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
              yyerrorf("<%s> no ha sido declarado", $1);
              $$.tipo = T_ERROR;
            } else if (s.ref == -1 || s.t == T_ARRAY) {
-             // NOTA: Si $1 es el nombre de una variable ya insertada en la TdS,
-             // s.t no es T_ERROR pero s.ref es -1. En ese caso, obtTdD devuelve
-             // el INF de LA FUNCIÓN ACTUAL (caller).
-             // Del mismo modo, $1 podría ser un T_ARRAY, en cuyo caso s.ref no
-             // será -1, pero no será válido.
              yyerrorf("<%s> no es una función", $1);
              $$.tipo = T_ERROR;
            } else {
@@ -730,17 +683,9 @@ expreSufi: const { $$ = (struct expre) {.desp = $1.desp, .tipo = $1.tipo}; }
              }
            }
 
-
-           // Llamada a la función.
-           // Para las funciones, `d` siempre es global,
-           // por tanto es absoluto y vale como etiqueta.
            emite(CALL, SIN_ARG, SIN_ARG, crArgEtq(s.d));
-
-           // Desapilar el segmento de parámetros
            emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
-
-           // Desapilar y asignar el valor de retorno
-           emite(EPOP, crArgPos(niv, $$.desp), SIN_ARG, SIN_ARG);
+           emite(EPOP, SIN_ARG, SIN_ARG, crArgPos(niv, $$.desp));
          }
          ;
 
@@ -768,6 +713,7 @@ opUna: MAS_ { $$ = $1; }
 opMul: POR_ { $$ = $1; }
      | DIV_ { $$ = $1; }
      ;
+
 opAd: MAS_ { $$ = $1; }
     | MENOS_ { $$ = $1; }
     ;
