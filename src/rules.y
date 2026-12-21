@@ -4,9 +4,6 @@
   #include "libtds.h"
   #include "libgci.h"
   #include <string.h>
-
-  int dvar_copy;
-  int desp_param;
 %}
 
 %code requires {
@@ -198,28 +195,28 @@ declaVar: tipoSimp IDEN_ PUNTCOMA_
         ;
 
 declaVarLocal: { $$ = 0; }
-             | declaVarLocal declaVar { $$ = $1 + $2; }
+             | declaVarLocal declaVar { $$ = $1 + $2; } // esto no tiene sentido pero no se usa so who cares
              ;
 
 listParamForm: tipoSimp IDEN_ 
 			 { 
-			   $$ = insTdD(-1, $1);
-         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-           desp_param -= TALLA_TIPO_SIMPLE;
-         } else {
-           yyerrorf("Identificador de parámetro <%s> repetido", $2);
-         }
-       }
-       | tipoSimp IDEN_ COMA_ listParamForm
-       {
-         $$ = insTdD($4, $1);
-         if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-           desp_param -= TALLA_TIPO_SIMPLE;
-         } else {
-           yyerrorf("Identificador de parámetro <%s> repetido", $2);
-         }
-       }
-       ;
+			   	$$ = insTdD(-1, $1);
+				int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
+				if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
+				  desp_param -= TALLA_TIPO_SIMPLE;
+				} else {
+				  yyerrorf("Identificador de parámetro <%s> repetido", $2);
+				}
+			 }
+			 | tipoSimp IDEN_ COMA_ listParamForm
+			 {
+			   int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE + obtTdD($4).tsp);
+			   $$ = insTdD($4, $1);
+			   if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
+               }
+			 }
+			 ;
 
 paramForm: { $$ = insTdD(-1, T_VACIO); }
          | listParamForm { $$ = $1; } 
@@ -235,9 +232,8 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
 declaFunc: tipoSimp IDEN_ 
 		     {
 	       		niv = 1; // nivel local de la función
-	       		dvar_copy = dvar;
+				$<desp>$ = dvar;
 	       		dvar = 0;
-	       		desp_param = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
 	       		cargaContexto(niv);
 	 	     } 
 		     PARA_ paramForm PARC_ 
@@ -302,7 +298,7 @@ declaFunc: tipoSimp IDEN_
 		       if (verTdS) mostrarTdS();
 		       descargaContexto(niv);
 		       niv = 0;
-		       dvar = dvar_copy;
+			   dvar = $<desp>3;
 		     }
          ;
 
