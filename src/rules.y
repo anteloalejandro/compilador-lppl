@@ -316,7 +316,7 @@ inst: LLAVA_ listInst LLAVC_
     | instSwitch
     ;
 
-instSwitch: SWITCH_ IDEN_ LLAVA_ Less Equal Greater LLAVC_
+instSwitch: SWITCH_ IDEN_ LLAVA_
           {
             SIMB s = obtTdS($2);
             if (s.t == T_ERROR) {
