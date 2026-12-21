@@ -98,11 +98,6 @@ programa:
           $<dir>$ = creaLans(si);
           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
         }
-        {
-          // Salto al comienzo de la función "main"
-          $<dir>$ = creaLans(si);
-          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-        }
         listDecla
         {
           if (verTdS) mostrarTdS();
@@ -111,8 +106,10 @@ programa:
           if (s.t == T_ERROR) {
             yyerror("NO HAY UNA FUNCIÓN `main`");
           } else {
-            completaLans($<dir>2, crArgEtq(s.d));
+            // Una vez ejecutadas todas las inicializaciones globales, salta a main
+            emite(GOTOS, SIN_ARG, SIN_ARG, crArgEtq(s.d));
           }
+
           completaLans($<dir>1, crArgEnt(dvar));
         }
         ;
@@ -234,14 +231,21 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
 
 declaFunc: tipoSimp IDEN_ 
          {
-           niv = 1; // nivel local de la función
+           // $3: guardar dvar global y abrir contexto local
+           niv = 1;
            $<desp>$ = dvar;
            dvar = 0;
            cargaContexto(niv);
          } 
+         {
+           // $4: saltar por encima de esta función durante la inicialización global
+           $<dir>$ = creaLans(si);
+           emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+         }
          PARA_ paramForm PARC_ 
          {
-           if (!insTdS($2, FUNCION, $1, niv - 1, si, $5.tipo)) {
+           // $8: insertar la función con su dirección real de inicio (si)
+           if (!insTdS($2, FUNCION, $1, niv - 1, si, $6.tipo)) {
              yyerrorf("Identificador de función <%s> repetido", $2);
            }
 
@@ -256,12 +260,12 @@ declaFunc: tipoSimp IDEN_
          bloque 
          {
            INF inf = obtTdD(-1); // información de la función actual
-           if (inf.tipo != T_ERROR && $8.tipo != T_ERROR && inf.tipo != $8.tipo) {
+           if (inf.tipo != T_ERROR && $9.tipo != T_ERROR && inf.tipo != $9.tipo) {
              yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
            }
 
            // Completar reserva de espacio para variables locales y temporales
-           completaLans($<dir>7, crArgEnt(dvar));
+           completaLans($<dir>8, crArgEnt(dvar));
 
            // Guardar valor de retorno
            int desp_retorno = -(
@@ -269,7 +273,7 @@ declaFunc: tipoSimp IDEN_
              inf.tsp +
              TALLA_TIPO_SIMPLE
            );
-           emite(EASIG, crArgPos(niv, $8.ret), SIN_ARG, crArgPos(niv, desp_retorno));
+           emite(EASIG, crArgPos(niv, $9.ret), SIN_ARG, crArgPos(niv, desp_retorno));
 
            // Liberar segmento local y restaurar FP
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG);
@@ -281,6 +285,9 @@ declaFunc: tipoSimp IDEN_
            } else {
              emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
            }
+
+           // Completar el salto que esquiva esta función en la inicialización global
+           completaLans($<dir>4, crArgEtq(si));
 
            if (verTdS) mostrarTdS();
            descargaContexto(niv);
