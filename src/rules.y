@@ -381,13 +381,13 @@ instEntSal: READ_ PARA_ IDEN_ PARC_ PUNTCOMA_
             } else if (s.t != T_ENTERO || s.ref != REF_SIMPLE) {
               yyerror("El identificador del read debe ser de tipo entero");
             } else {
-              emite(EREAD, crArgPos(s.n, s.d), SIN_ARG, SIN_ARG);
+              emite(EREAD, SIN_ARG, SIN_ARG, crArgPos(s.n, s.d));
             }
           }
           | PRINT_ PARA_ expre PARC_ PUNTCOMA_
           {
 			      comprueba_tipo("instEntSal", T_ENTERO, $3.tipo);
-			      emite(EWRITE, $3.pos, SIN_ARG, SIN_ARG);
+			      emite(EWRITE, SIN_ARG, SIN_ARG, $3.pos);
           }
           ;
 
