@@ -202,11 +202,9 @@ listParamForm: tipoSimp IDEN_
 			 { 
 			   	$$ = insTdD(-1, $1);
 				int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
-				if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
-				  desp_param -= TALLA_TIPO_SIMPLE;
-				} else {
-				  yyerrorf("Identificador de parámetro <%s> repetido", $2);
-				}
+				if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+                 yyerrorf("Identificador de parámetro <%s> repetido", $2);
+               }
 			 }
 			 | tipoSimp IDEN_ COMA_ listParamForm
 			 {
