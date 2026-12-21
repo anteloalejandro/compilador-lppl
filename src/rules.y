@@ -244,7 +244,7 @@ declaFunc: tipoSimp IDEN_
 	 	     } 
 		     PARA_ paramForm PARC_ 
 		     {
-		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $5)) {
+		       if (!insTdS($2, FUNCION, $1, niv - 1, dvar, $5)) {
 		       	 yyerrorf("Identificador de función <%s> repetido", $2);
 		       }
 
