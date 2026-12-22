@@ -212,6 +212,8 @@ listParamForm: tipoSimp IDEN_
        }
        | tipoSimp IDEN_ COMA_ listParamForm
        {
+         // NOTA: recorremos los tipoSimp IDEN_ desde el final hasta el principio,
+         // igual que lo hace C, porque hacemos el insTdS después de la recursión en listParamForm.
          $$ = insTdD($4, $1);
          if (insTdS($2, PARAMETRO, $1, niv, desp_param, REF_SIMPLE)) {
            desp_param -= TALLA_TIPO_SIMPLE;
@@ -753,19 +755,26 @@ expreSufi: const { $$ = (struct expre) {.pos = crArgPos(niv, $1.desp), .tipo = $
            emite(DECTOP, SIN_ARG, SIN_ARG, crArgEnt(inf.tsp));
 
            // Desapilar y asignar el valor de retorno
-           emite(EPOP, $$.pos, SIN_ARG, SIN_ARG);
+           emite(EPOP, SIN_ARG, SIN_ARG, $$.pos);
          }
          ;
 
 listParamAct: expre
             {
               $$ = insTdD(-1, $1.tipo);
-              emite(EPUSH, $1.pos, SIN_ARG, SIN_ARG);
+              emite(EPUSH, SIN_ARG, SIN_ARG, $1.pos);
             }
-            | expre COMA_ listParamAct
+            | expre
             {
-              $$ = insTdD($3, $1.tipo);
-              emite(EPUSH, $1.pos, SIN_ARG, SIN_ARG);
+              // "Las variables se encuentran en orden inverso a su declaración"
+              // Es decir, como en listParamForm las recorremos desde el final,
+              // aquí las recorremos desde el principio.
+              // Para ello, ponemos la acción semántica ANTES que la recursión de listParamAct.
+              emite(EPUSH, SIN_ARG, SIN_ARG, $1.pos);
+            }
+            COMA_ listParamAct
+            {
+              $$ = insTdD($4, $1.tipo);
             }
             ;
 
