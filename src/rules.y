@@ -15,6 +15,7 @@
   int tipo;
   int dir;
   int desp;
+  int ref;
   TIPO_ARG pos;
 
   struct constante {
@@ -32,6 +33,11 @@
     TIPO_ARG pos;
     int tipo;
   } expre;
+
+  struct param {
+    int ref;
+    int desp;
+  } param;
 
   int token;
 
@@ -82,7 +88,8 @@
 %type <tipo> paramAct listParamAct
 
 
-%type <tipo> paramForm listParamForm
+%type <ref> paramForm
+%type <param> listParamForm
 %type <bloque> bloque
 
 %type <desp> declaVar declaVarLocal
@@ -200,9 +207,9 @@ declaVarLocal: { $$ = 0; }
 
 listParamForm: tipoSimp IDEN_ 
 			       { 
-			         $$ = insTdD(-1, $1);
-				       int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
-				       if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+			         $$.ref = insTdD(-1, $1);
+				       $$.desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
+				       if (!insTdS($2, PARAMETRO, $1, niv, $$.desp, REF_SIMPLE)) {
                  yyerrorf("Identificador de parámetro <%s> repetido", $2);
                }
 			       }
@@ -213,16 +220,16 @@ listParamForm: tipoSimp IDEN_
                // Es decir, tenemos que insertar primero en la TdS el último parámetro que veamos,
                // que es lo que conseguimos poniendo la acción semántica que inserta en el TdS DESPUÉS
                // de la recursión que causa listParamForm.
-			         int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE + obtTdD($4).tsp);
-			         $$ = insTdD($4, $1);
-			         if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+			         $$.desp = $4.desp - TALLA_TIPO_SIMPLE;
+			         $$.ref = insTdD($4.ref, $1);
+			         if (!insTdS($2, PARAMETRO, $1, niv, $$.desp, REF_SIMPLE)) {
                  yyerrorf("Identificador de parámetro <%s> repetido", $2);
                }
 			       }
 			       ;
 
 paramForm: { $$ = insTdD(-1, T_VACIO); }
-         | listParamForm { $$ = $1; } 
+         | listParamForm { $$ = $1.ref; } 
          ;
 
 bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
