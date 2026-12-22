@@ -199,22 +199,27 @@ declaVarLocal: { $$ = 0; }
              ;
 
 listParamForm: tipoSimp IDEN_ 
-			 { 
-			  $$ = insTdD(-1, $1);
-				int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
-				if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+			       { 
+			         $$ = insTdD(-1, $1);
+				       int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE);
+				       if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
                  yyerrorf("Identificador de parámetro <%s> repetido", $2);
                }
-			 }
-			 | tipoSimp IDEN_ COMA_ listParamForm
-			 {
-			   int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE + obtTdD($4).tsp);
-			   $$ = insTdD($4, $1);
-			   if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
+			       }
+			       | tipoSimp IDEN_ COMA_ listParamForm
+			       {
+               // Según el PDF:
+               // "La información de los parámetros se insertará en la TdS en orden inverso a su declaración."
+               // Es decir, tenemos que insertar primero en la TdS el último parámetro que veamos,
+               // que es lo que conseguimos poniendo la acción semántica que inserta en el TdS DESPUÉS
+               // de la recursión que causa listParamForm.
+			         int desp = -(TALLA_SEGENLACES + TALLA_TIPO_SIMPLE + obtTdD($4).tsp);
+			         $$ = insTdD($4, $1);
+			         if (!insTdS($2, PARAMETRO, $1, niv, desp, REF_SIMPLE)) {
                  yyerrorf("Identificador de parámetro <%s> repetido", $2);
                }
-			 }
-			 ;
+			       }
+			       ;
 
 paramForm: { $$ = insTdD(-1, T_VACIO); }
          | listParamForm { $$ = $1; } 
@@ -758,10 +763,16 @@ listParamAct: expre
             }
             | expre
             {
-              // "Las variables se encuentran en orden inverso a su declaración"
-              // Es decir, como en listParamForm las recorremos desde el final,
-              // aquí las recorremos desde el principio.
-              // Para ello, ponemos la acción semántica ANTES que la recursión de listParamAct.
+              // Es aquí, en el caller, donde se hace la reserva de espacio para los parámetros.
+              // Para que las variables se vean bien según lo que hemos añadido en el TdS (orden inverso a la declaración),
+              // teniendo en cuenta que miraremos, uno a uno, los parámetros desde el FP (empezando tras la dir. de retorno)
+              // hacia abajo, debemos insertarlas de forma que el último que insertemos (que será el que primero esté en el TdS),
+              // sea el último parámetro.
+              // 
+              // En resumidas cuentas, para la memoria reservada por el caller (que crece hacia arriba),
+              // encaje con lo que se ha ido rellenando en el TdS (que crece hacia abajo), se deben insertar
+              // en orden inverso. Por eso en este caso hacemos la reserva en un bloque semántico ANTERIOR a la
+              // recursión que produce listParamAct.
               emite(EPUSH, SIN_ARG, SIN_ARG, $1.pos);
             }
             COMA_ listParamAct
