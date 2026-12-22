@@ -99,21 +99,15 @@ programa:
           $<dir>$ = creaLans(si);
           emite(INCTOP, SIN_ARG, SIN_ARG, RELLENO);
         }
-        { 
-          // necesita el `si` (siguiente instrucción) para saber a que punto tiene que volver durante la compilación.
-          $<dir>$ = creaLans(si);
-          emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
-        }
         listDecla
-        {
+		{
           if (verTdS) mostrarTdS();
 
           SIMB s = obtTdS("main");
           if (s.t == T_ERROR) {
             yyerror("NO HAY UNA FUNCIÓN `main`");
           } else {
-           // Excepcionalmente, guardamos ls dirección base de la función donde iría el desplazamiento.
-            completaLans($<dir>2, crArgEtq(s.d));
+            emite(GOTOS, SIN_ARG, SIN_ARG, crArgEtq(s.d));
           }
           completaLans($<dir>1, crArgEnt(dvar));
         }
@@ -228,6 +222,11 @@ bloque: LLAVA_ declaVarLocal listInst RETURN_ expre PUNTCOMA_ LLAVC_
       ;
 
 declaFunc: tipoSimp IDEN_ 
+			 {
+			   // $3: saltar el cuerpo de la función en el flujo global
+			   $<dir>$ = creaLans(si);
+			   emite(GOTOS, SIN_ARG, SIN_ARG, RELLENO);
+			 }
 		     {
 	       		niv = 1; // nivel local de la función
 				$<desp>$ = dvar;
@@ -240,7 +239,7 @@ declaFunc: tipoSimp IDEN_
 		       // el dvar de la función, añadimos la instrucción base de la función (si),
 		       // porque nos hace falta para la generación de código.
 		       // Si algo peta durante la compilación, es perfectamente posible que sea esto.
-		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $5)) {
+		       if (!insTdS($2, FUNCION, $1, niv - 1, si, $6)) {
 		       	 yyerrorf("Identificador de función <%s> repetido", $2);
 		       }
 
@@ -257,7 +256,7 @@ declaFunc: tipoSimp IDEN_
 		     bloque 
 		     {
 		       INF inf = obtTdD(-1); // información de la función actual
-		       if (inf.tipo != T_ERROR && $8.tipo != T_ERROR && inf.tipo != $8.tipo) {
+		       if (inf.tipo != T_ERROR && $9.tipo != T_ERROR && inf.tipo != $9.tipo) {
 		         yyerrorf("El tipo de retorno en <%s> no coincide con su declaración", $2);
 		       }
 
@@ -266,7 +265,7 @@ declaFunc: tipoSimp IDEN_
            // Indica cuanto espacio debemos reservar para los datos.
            // DESP viene de dvar, que se ha ido actualizando en bloque.
            // Esto hay que hacerlo antes de recuperar dvar, lógicamente.
-           completaLans($<dir>7, DESP);
+           completaLans($<dir>8, DESP);
 
            // Guardar valor de retorno.
            // Hay que prestar atención a la arquitectura de la máquina virtual mvm:
@@ -279,7 +278,7 @@ declaFunc: tipoSimp IDEN_
              TALLA_TIPO_SIMPLE  // talla del valor de retorno
            );
            // Asigna el valor de retorno al bloque reservado para él.
-           emite(EASIG, $8.ret, SIN_ARG, crArgPos(niv, desp_retorno));
+           emite(EASIG, $9.ret, SIN_ARG, crArgPos(niv, desp_retorno));
 
            emite(TOPFP, SIN_ARG, SIN_ARG, SIN_ARG); // TOP = FP
            // Recupera el FP anterior (liberar pila)
@@ -292,12 +291,15 @@ declaFunc: tipoSimp IDEN_
              emite(RET, SIN_ARG, SIN_ARG, SIN_ARG);
            }
 
-		       // Mostrar información, descargar contexto y recuperar niv y dvar.
-		       if (verTdS) mostrarTdS();
-		       descargaContexto(niv);
-		       niv = 0;
-			   dvar = $<desp>3;
-		     }
+		   // Mostrar información, descargar contexto y recuperar niv y dvar.
+		   if (verTdS) mostrarTdS();
+		   descargaContexto(niv);
+		   niv = 0;
+		   dvar = $<desp>4;
+
+		   // Rellena el GOTOS
+		   completaLans($<dir>3, crArgEtq(si));
+		 }
          ;
 
 listInst:
